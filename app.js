@@ -42,6 +42,7 @@ const PLAYLISTS = {
     bluey: [],
     kpop: [],
     spiderman: [],
+    fiesta: [], // canciones de la fiesta activa (show.js)
     locales: [], // Se llena con archivos subidos por el usuario
     tarta: [
         {
@@ -98,6 +99,8 @@ const VOICE_COMMAND_DEFINITIONS = [
     { id: "playlist-kpop", label: "Empezar Kpop", icon: "🎤", mode: "direct", phrases: ["empieza Kpop"] },
     { id: "playlist-spiderman", label: "Empezar Spiderman", icon: "🕷️", mode: "direct", phrases: ["empieza Spiderman"] },
     { id: "playlist-locales", label: "Empezar Mis canciones", icon: "📁", mode: "direct", phrases: ["empieza mis canciones"] },
+    { id: "playlist-fiesta", label: "Empezar Mi fiesta", icon: "🎉", mode: "direct", phrases: ["empieza la fiesta"] },
+    { id: "freeze", label: "Parar en seco (estatuas)", icon: "🧊", mode: "direct", phrases: ["estatuas", "congelados"] },
     { id: "tarta", label: "Momento Tarta", icon: "🎂", mode: "direct", phrases: ["momento tarta"] },
     { id: "mundo", label: "Mundo Samadry", icon: "🌟", mode: "direct", phrases: ["momento mundo"] },
     { id: "sfx-applause", label: "Sonido de aplausos", icon: "👏", mode: "direct", phrases: ["aplausos"] },
@@ -126,7 +129,7 @@ function normalizeVoiceText(value) {
 // juego es para todos" no cambia de canción en mitad del show.
 function hasPhrase(text, phrase, strictLength = true) {
     if (!phrase) return false;
-    if (strictLength && !phrase.includes(" ") && text.split(" ").length > 4) return false;
+    if (strictLength && voiceMode === "always" && !phrase.includes(" ") && text.split(" ").length > 4) return false;
     return ` ${text} `.includes(` ${phrase} `);
 }
 
@@ -148,6 +151,7 @@ function saveCustomVoiceCommands(commands) {
 }
 
 const STAGE_PLAYLISTS = [
+    ["fiesta", "🎉", "Mi fiesta"],
     ["juegos", "🏃", "Juegos"],
     ["piratas", "🏴‍☠️", "Piratas"],
     ["exploradores", "🧭", "Exploradores"],
@@ -1154,7 +1158,7 @@ function triggerSFX(soundId) {
     }
     // 2. Sonido subido al hosting (disponible para todos los animadores)
     if (hostedSfxUrls[soundId]) {
-        playHostedSFXUrl(hostedSfxUrls[soundId]);
+        playHostedSFXUrl(hostedSfxUrls[soundId], soundId);
         return;
     }
     // 3. Sintetizador offline (fallback siempre disponible)
@@ -1162,11 +1166,11 @@ function triggerSFX(soundId) {
     if (fn) fn();
 }
 
-function playHostedSFXUrl(url) {
+function playHostedSFXUrl(url, soundId) {
     initAudioContext();
     const audio = new Audio(url);
     audio.volume = parseFloat(document.getElementById("master-volume-slider").value);
-    audio.play().catch(e => console.warn("Error reproduciendo SFX hosted:", e));
+    audio.play().catch(() => SYNTH_FUNCTIONS[soundId]?.()); // si falla, el sonido sintetizado
 }
 
 function playCustomSFXFile(fileBlob) {
@@ -1375,13 +1379,13 @@ function renderStagePlaylists() {
 function updateVoiceStatus(message) {
     const status = document.getElementById("stage-voice-status");
     if (status) {
-        status.textContent = message || (voiceActive ? "Escuchando: di una orden" : "Micrófono apagado");
+        status.textContent = message || (voiceActive ? "Escuchando: di una orden" : (voiceMode === "always" ? "Micrófono apagado" : "Pulsa 🎙️ para dar una orden"));
         status.classList.toggle("listening", voiceActive);
     }
     const stageButton = document.getElementById("stage-voice");
     if (stageButton) {
         stageButton.classList.toggle("active-voice", voiceActive);
-        stageButton.textContent = voiceActive ? "🎙️ Escuchando" : "🎙️ Escuchar";
+        stageButton.textContent = voiceActive ? "🎙️ Te escucho…" : (voiceMode === "always" ? "🎙️ Escuchar" : "🎙️ Pulsa y habla");
     }
 }
 
@@ -1390,6 +1394,7 @@ function syncStageInfo() {
     const s = document.getElementById("stage-track-sub");
     if (t) t.textContent = document.getElementById("track-title").textContent;
     if (s) s.textContent = document.getElementById("track-subtitle").textContent;
+    updateStageNext();
 }
 
 function openStageMode() {
@@ -1410,6 +1415,7 @@ function openStageMode() {
 function closeStageMode() {
     const el = document.getElementById("stage-mode");
     if (el) el.classList.add("hidden");
+    setStageLock(false);
     if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) {} }
 }
 
@@ -1457,6 +1463,7 @@ function executeVoiceAction(actionId) {
         case "previous": playPrev(); showToast("Voz: ⏮️ Canción anterior"); return true;
         case "pause": pauseCurrentTrack(); showToast("Voz: ⏸️ Música pausada"); return true;
         case "resume": playCurrentTrack(); showToast("Voz: ▶️ Música iniciada"); return true;
+        case "freeze": freezeMusic(); return true;
         case "duck": toggleDuck(); showToast("Voz: 🔉 Volumen ajustado"); return true;
         case "tarta": loadTrack("tarta", 0); playCurrentTrack(); showToast("Voz: 🎂 ¡Momento Tarta!"); return true;
         case "mundo": loadTrack("mundo_samadry", 0); playCurrentTrack(); showToast("Voz: 🌟 ¡Mundo Samadry!"); return true;
@@ -1553,6 +1560,7 @@ function renderVoiceCommands() {
 }
 
 function openVoiceCommands() {
+    document.getElementById("voice-mode-select").value = voiceMode;
     renderVoiceCommands();
     document.getElementById("voice-commands-modal")?.classList.remove("hidden");
 }
@@ -1579,11 +1587,13 @@ function initVoiceAssistant() {
         voiceBtn.className = "icon-btn voice-btn-active";
         voiceBtn.title = "Asistente de Voz Activo (Escuchando...)";
         updateVoiceStatus();
-        showToast("Asistente de Voz Activo: di un comando 🎙️");
+        showToast(voiceMode === "always" ? "🎙️ Escuchando todo el rato" : "🎙️ Te escucho: di una orden");
     };
     
     recognition.onend = () => {
         const voiceBtn = document.getElementById("voice-assistant-btn");
+        if (voiceMode === "button") voiceActive = false;
+        endOneShot();
         if (voiceActive) {
             clearTimeout(recognitionRestartTimer);
             recognitionRestartTimer = setTimeout(() => {
@@ -1603,7 +1613,13 @@ function initVoiceAssistant() {
             const transcript = event.results[i][0].transcript.trim().toLowerCase();
             console.log("Voz:", transcript, "(final)");
             updateVoiceStatus(`He oído: “${transcript}”`);
+            const before = _lastCommandAt;
             processVoiceCommand(transcript);
+            if (voiceMode === "button") {
+                if (_lastCommandAt === before) showToast(`No conozco la orden «${transcript}»`);
+                toggleVoiceAssistant(false);
+                return;
+            }
         }
     };
     
@@ -1629,6 +1645,8 @@ function toggleVoiceAssistant(forceState) {
         }
         if (recognition) {
             voiceActive = true;
+            recognition.continuous = voiceMode === "always";
+            if (voiceMode === "button") beginOneShot();
             try {
                 recognition.start();
             } catch (e) {
@@ -1647,16 +1665,49 @@ function toggleVoiceAssistant(forceState) {
         const voiceBtn = document.getElementById("voice-assistant-btn");
         voiceBtn.className = "icon-btn voice-btn-inactive";
         voiceBtn.title = "Activar Asistente de Voz";
-        showToast("Asistente de Voz Desactivado 🤐");
+        if (voiceMode === "always") showToast("Micrófono apagado");
+        endOneShot();
         updateVoiceStatus();
     }
+}
+
+// "button": escucha una orden cada vez que se pulsa. "always": escucha continua.
+const VOICE_MODE_KEY = "samadry_voice_mode";
+let voiceMode = localStorage.getItem(VOICE_MODE_KEY) === "always" ? "always" : "button";
+let oneShotTimer = null;
+let oneShotListening = false;
+
+function setVoiceMode(mode) {
+    if (voiceActive) toggleVoiceAssistant(false);
+    voiceMode = mode;
+    localStorage.setItem(VOICE_MODE_KEY, mode);
+    updateVoiceStatus();
+}
+
+// Mientras se habla, la música baja (o se pausa en iPhone) para que se oiga la orden
+function beginOneShot() {
+    oneShotListening = true;
+    voiceDuckActive = true;
+    if (canSetVolume() || isSpotifyPlaybackActive()) applyTargetVolume(150);
+    else nativePlayer.pause();
+    clearTimeout(oneShotTimer);
+    oneShotTimer = setTimeout(() => toggleVoiceAssistant(false), 7000);
+}
+
+function endOneShot() {
+    if (!oneShotListening) return;
+    oneShotListening = false;
+    clearTimeout(oneShotTimer);
+    voiceDuckActive = false;
+    if (canSetVolume() || isSpotifyPlaybackActive()) applyTargetVolume(400);
+    else if (userWantsPlayback && !isDucked && nativePlayer.paused) nativePlayer.play().catch(handlePlaybackError);
 }
 
 let _lastCommandAt = 0;
 
 function processVoiceCommand(transcript) {
     const now = Date.now();
-    if (now - _lastCommandAt < 2000) return; // Cooldown 2s entre comandos
+    if (voiceMode === "always" && now - _lastCommandAt < 2000) return; // Cooldown 2s entre comandos
 
     transcript = normalizeVoiceText(transcript).replace(/^(oye |hola )?samadry (?=.)/, "");
 
@@ -1867,7 +1918,7 @@ function applyTargetVolume(duration = 300) {
     const target = getTargetVolume();
     if (isSpotifyPlaybackActive()) {
         spotifyPlayer.setVolume(target).catch(() => {});
-    } else if (!nativePlayer.paused) {
+    } else if (userWantsPlayback && !nativePlayer.paused) { // si se está pausando, no cortar ese fundido
         fadeVolume(nativePlayer, nativePlayer.volume, target, duration);
     }
 }
@@ -2175,10 +2226,17 @@ function normalizeHostedTrack(rawTrack, playlistKey) {
 // Carga sfx-manifest.json del hosting → sonidos profesionales para todos los animadores
 // Formato del JSON: { "soundId": "https://.../sfx/nombre.mp3", ... }
 async function loadSFXManifest() {
+    // Efectos publicados con la app (sfx/manifest.json); los del hosting, si hay, mandan
+    try {
+        const own = await fetchJson("sfx/manifest.json");
+        Object.entries(own).forEach(([id, file]) => { hostedSfxUrls[id] = new URL(`sfx/${file}`, location.href).href; });
+        navigator.serviceWorker?.ready.then((reg) =>
+            reg.active?.postMessage({ type: "CACHE_QUIET", urls: Object.values(hostedSfxUrls) }));
+    } catch (e) { /* sin efectos grabados: sintetizador */ }
     const manifestUrl = `${AUDIO_LIBRARY_BASE_URL}sfx/sfx-manifest.json`;
     try {
         const data = await fetchJson(`${manifestUrl}?v=${Date.now()}`);
-        hostedSfxUrls = data;
+        hostedSfxUrls = { ...hostedSfxUrls, ...data };
         const count = Object.keys(data).length;
         if (count > 0) {
             console.log(`SFX manifest cargado: ${count} sonido(s) profesionale(s) disponible(s).`);
@@ -2236,6 +2294,7 @@ async function loadHostedPlaylists() {
         const manifest = await fetchJson(`${HOSTED_PLAYLIST_MANIFEST_URL}?v=${Date.now()}`);
         applyCatalog(manifest);
         localStorage.setItem(SAVED_CATALOG_KEY, JSON.stringify(manifest));
+        localStorage.setItem(HOSTING_CORS_KEY, "1");
         status.textContent = "Listas actualizadas";
         return;
     } catch (err) {
@@ -2332,6 +2391,7 @@ function findSongByText(query, titleOnly = false) {
     if (!q) return null;
     for (const field of titleOnly ? ["title"] : ["title", "artist"]) {
         for (const key in PLAYLISTS) {
+            if (key === "fiesta") continue;
             const index = PLAYLISTS[key].findIndex((song) => normalizeVoiceText(song[field]).includes(q));
             if (index !== -1) return { key, index, song: PLAYLISTS[key][index] };
         }
@@ -2371,6 +2431,46 @@ let crossfadeDuration = parseFloat(localStorage.getItem("samadry_crossfade") ?? 
 let crossfadePlayer = null; // elemento secundario para la cola de la pista saliente
 let crossfadeArmed = false; // evita disparar el crossfade dos veces para la misma pista
 let userWantsPlayback = false; // intención real de reproducir (sobrevive a los fundidos)
+
+// iPhone y iPad no dejan que una web cambie audio.volume. Si el hosting da permiso
+// (CORS), la música pasa por Web Audio, donde el volumen sí se controla.
+const nativeVolumeWorks = (() => {
+    const probe = new Audio();
+    probe.volume = 0.5;
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    return probe.volume === 0.5 && !isIOS;
+})();
+const HOSTING_CORS_KEY = "samadry_hosting_cors";
+let gainRouted = false;
+
+function canSetVolume() {
+    return nativeVolumeWorks || gainRouted;
+}
+
+function routeThroughGain(el) {
+    initAudioContext();
+    const gain = audioCtx.createGain();
+    audioCtx.createMediaElementSource(el).connect(gain);
+    gain.connect(audioCtx.destination);
+    Object.defineProperty(el, "volume", {
+        configurable: true,
+        get: () => gain.gain.value,
+        set: (value) => { gain.gain.value = value; }
+    });
+}
+
+function ensureVolumeControl() {
+    if (canSetVolume() || localStorage.getItem(HOSTING_CORS_KEY) !== "1") return;
+    try {
+        if (navigator.audioSession) navigator.audioSession.type = "playback"; // sonar aunque esté en silencio
+        routeThroughGain(nativePlayer);
+        gainRouted = true;
+        document.body.classList.remove("no-volume-control");
+    } catch (err) {
+        console.warn("No se pudo activar el control de volumen:", err);
+    }
+}
+if (!nativeVolumeWorks) document.body.classList.add("no-volume-control");
 
 // Fundido de volumen suave sobre un elemento <audio>
 function fadeVolume(el, from, to, ms, done) {
@@ -2421,6 +2521,7 @@ function handlePlaybackError(err) {
     // Si la copia descargada está dañada, borrarla para que el próximo intento use la red
     const url = PLAYLISTS[currentPlaylistKey]?.[currentTrackIndex]?.url;
     if (nativePlayer.error && url && navigator.onLine) removeCachedAudio(url);
+    if (nativePlayer.error && url && gainRouted) localStorage.removeItem(HOSTING_CORS_KEY); // por si el hosting retiró el permiso
     showToast(`⚠️ ${message}`);
 }
 
@@ -2446,6 +2547,10 @@ function startCrossfade(remaining) {
         const outgoing = crossfadePlayer = new Audio();
         const file = list[currentTrackIndex]?.fileObject;
         if (file) outgoing._objectUrl = URL.createObjectURL(file); // loadTrack revoca la URL original
+        if (gainRouted) {
+            if (!file) outgoing.crossOrigin = "anonymous";
+            routeThroughGain(outgoing);
+        }
         outgoing.src = outgoing._objectUrl || curSrc;
         outgoing.volume = startVol;
         outgoing.addEventListener("loadedmetadata", () => {
@@ -2484,8 +2589,21 @@ function toggleDuck() {
     const stageBtn = document.getElementById("stage-duck");
     if (stageBtn) stageBtn.classList.toggle("active-duck", isDucked);
 
+    if (!canSetVolume() && !isSpotifyPlaybackActive()) {
+        // Sin control de volumen (iPhone): para hablar, se pausa y luego sigue
+        if (isDucked) nativePlayer.pause();
+        else if (userWantsPlayback) nativePlayer.play().catch(handlePlaybackError);
+        showToast(isDucked ? "⏸️ Música en pausa para hablar" : "▶️ Sigue la música");
+        return;
+    }
     applyTargetVolume(500);
     showToast(isDucked ? "🔉 Música bajada para hablar" : "🔊 Música restaurada");
+}
+
+function clearDuck() {
+    isDucked = false;
+    document.getElementById("player-duck-btn")?.classList.remove("active-loop");
+    document.getElementById("stage-duck")?.classList.remove("active-duck");
 }
 
 function isSpotifyPlaybackActive() {
@@ -2498,6 +2616,7 @@ function setNativePlayerSource(track) {
         currentNativeObjectUrl = null;
     }
     
+    ensureVolumeControl();
     nativePlayer.pause();
     nativePlayer.removeAttribute("src");
     nativePlayer.load();
@@ -2507,7 +2626,8 @@ function setNativePlayerSource(track) {
         nativePlayer.removeAttribute("crossorigin");
         nativePlayer.src = currentNativeObjectUrl;
     } else {
-        nativePlayer.removeAttribute("crossorigin");
+        if (gainRouted) nativePlayer.crossOrigin = "anonymous";
+        else nativePlayer.removeAttribute("crossorigin");
         nativePlayer.src = track.url;
     }
 }
@@ -2637,16 +2757,16 @@ async function playCurrentTrack() {
 
     if (currentTrackIndex !== -1) {
         userWantsPlayback = true;
+        if (isDucked && !canSetVolume()) clearDuck(); // en iPhone "bajado" es pausa: al dar a ▶️ se acaba
         try {
             // Cancelar cualquier fundido pendiente y arrancar desde 0 para entrar suave
             if (nativePlayer._fadeTimer) { clearInterval(nativePlayer._fadeTimer); nativePlayer._fadeTimer = null; }
-            const target = getTargetVolume();
             nativePlayer.volume = 0;
             await nativePlayer.play();
             initAudioContext();
             connectNativePlayerToVisualizerIfSafe();
             requestWakeLock();
-            fadeVolume(nativePlayer, 0, target, 600);
+            fadeVolume(nativePlayer, 0, getTargetVolume(), 600);
             playBtn.textContent = "⏸️";
             document.getElementById("track-disc").style.animationPlayState = "running";
             updateActiveSongHighlight();
@@ -2781,7 +2901,7 @@ nativePlayer.addEventListener("timeupdate", () => {
         document.getElementById("audio-total-time").textContent = formatTime(nativePlayer.duration);
 
         // Disparar crossfade cuando falta poco para el final
-        if (crossfadeDuration > 0 && !isLooping && !crossfadeArmed && activePlaybackSource === "native") {
+        if (crossfadeDuration > 0 && canSetVolume() && !isLooping && !crossfadeArmed && activePlaybackSource === "native") {
             const remaining = nativePlayer.duration - nativePlayer.currentTime;
             const list = PLAYLISTS[currentPlaylistKey];
             if (list && list.length > 1 && remaining > 0.1 && remaining <= crossfadeDuration) {
@@ -2896,208 +3016,6 @@ document.getElementById("audio-progress-slider").addEventListener("input", (e) =
 });
 
 
-// --- SHOW SEGMENTS TIMER MODULE ---
-let totalShowDurationMinutes = 90;
-let showStartTime = null;
-let showElapsedTime = 0; // segundos acumulados
-let showTimerInterval = null;
-let currentSegmentIdx = 0;
-let segmentsData = [];
-
-// Definición de estructura de shows por duración
-const SHOW_STRUCTURES = {
-    "60": [
-        { name: "Presentación y Bienvenida 👋", pct: 15, durationSec: 9 * 60 },
-        { name: "Juegos Musicales Marchosos 🏃‍♂️", pct: 60, durationSec: 36 * 60 },
-        { name: "Soplar Velas y Tarta 🎂", pct: 15, durationSec: 9 * 60 },
-        { name: "Despedida y Fotos 📸", pct: 10, durationSec: 6 * 60 }
-    ],
-    "90": [
-        { name: "Presentación y Pintacaras 🎨", pct: 15, durationSec: 13.5 * 60 },
-        { name: "Juegos Infantiles y Bailes 💃", pct: 55, durationSec: 49.5 * 60 },
-        { name: "Momento Tarta y Regalos 🎁", pct: 18, durationSec: 16.2 * 60 },
-        { name: "Despedida y Globoflexia 🎈", pct: 12, durationSec: 10.8 * 60 }
-    ],
-    "120": [
-        { name: "Bienvenida y Pintacaras 🎨", pct: 15, durationSec: 18 * 60 },
-        { name: "Juegos Musicales - Bloque 1 🎵", pct: 35, durationSec: 42 * 60 },
-        { name: "Espectáculo / Magia / Títeres 🧙‍♂️", pct: 25, durationSec: 30 * 60 },
-        { name: "Tarta, Regalos y Fotos 📸", pct: 15, durationSec: 18 * 60 },
-        { name: "Mini Disco de Cierre 🕺", pct: 10, durationSec: 12 * 60 }
-    ]
-};
-
-function setupShowTimers() {
-    const durationSelect = document.getElementById("show-duration-select");
-    if (!durationSelect) return; // el temporizador no está en la interfaz actual
-    totalShowDurationMinutes = parseInt(durationSelect.value);
-    
-    // Establecer etiqueta de tiempo total
-    const chronoTotalEl = document.getElementById("chrono-total-time");
-    if (chronoTotalEl) chronoTotalEl.textContent = `Total: ${totalShowDurationMinutes}:00`;
-    
-    // Cargar tramos
-    const rawSegments = SHOW_STRUCTURES[totalShowDurationMinutes.toString()];
-    segmentsData = rawSegments.map(s => ({
-        ...s,
-        elapsedSec: 0,
-        completed: false
-    }));
-    
-    currentSegmentIdx = 0;
-    renderSegmentsList();
-}
-
-function renderSegmentsList() {
-    const listEl = document.getElementById("segments-list");
-    if (!listEl) return;
-    listEl.innerHTML = "";
-    
-    segmentsData.forEach((seg, idx) => {
-        const item = document.createElement("div");
-        item.className = `segment-item ${idx === currentSegmentIdx && showTimerInterval ? 'active' : ''}`;
-        if (seg.completed) item.classList.add("completed");
-        
-        const remSec = Math.max(0, seg.durationSec - seg.elapsedSec);
-        const percent = (seg.elapsedSec / seg.durationSec) * 100;
-        
-        // Alerta si falta menos de 2 minutos y está activo
-        if (idx === currentSegmentIdx && showTimerInterval && remSec > 0 && remSec <= 120) {
-            item.classList.add("warning-active");
-        }
-        
-        item.innerHTML = `
-            <div class="segment-main-info">
-                <span class="segment-name">${seg.name}</span>
-                <span class="segment-timer">${formatTime(remSec)}</span>
-            </div>
-            <div class="segment-progress">
-                <div class="segment-progress-fill" style="width: ${percent}%;"></div>
-            </div>
-        `;
-        
-        // Permitir clic para saltar directamente a un segmento
-        item.addEventListener("click", () => {
-            if (confirm(`¿Deseas saltar al tramo "${seg.name}"?`)) {
-                activateSegment(idx);
-            }
-        });
-        
-        listEl.appendChild(item);
-    });
-}
-
-function activateSegment(idx) {
-    if (idx < 0 || idx >= segmentsData.length) return;
-    
-    // Marcar anteriores como completos
-    for (let i = 0; i < idx; i++) {
-        segmentsData[i].completed = true;
-        segmentsData[i].elapsedSec = segmentsData[i].durationSec;
-    }
-    // Marcar siguientes como pendientes
-    for (let i = idx; i < segmentsData.length; i++) {
-        segmentsData[i].completed = false;
-        if (i > idx) segmentsData[i].elapsedSec = 0;
-    }
-    
-    currentSegmentIdx = idx;
-    
-    // Ajustar cronómetro general al inicio de este segmento
-    let newElapsed = 0;
-    for (let i = 0; i < idx; i++) {
-        newElapsed += segmentsData[i].durationSec;
-    }
-    showElapsedTime = newElapsed;
-    
-    updateChronometerUI();
-    renderSegmentsList();
-}
-
-function updateChronometerUI() {
-    const hours = Math.floor(showElapsedTime / 3600);
-    const mins = Math.floor((showElapsedTime % 3600) / 60);
-    const secs = showElapsedTime % 60;
-    
-    const timeStr = `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-    const chronoTimeEl = document.getElementById("chrono-time");
-    if (chronoTimeEl) chronoTimeEl.textContent = timeStr;
-
-    const totalSecs = totalShowDurationMinutes * 60;
-    const progressPct = (showElapsedTime / totalSecs) * 100;
-    const chronoProgressEl = document.getElementById("chrono-progress");
-    if (chronoProgressEl) chronoProgressEl.style.width = `${Math.min(100, progressPct)}%`;
-}
-
-function startShowTimer() {
-    if (showTimerInterval) return;
-    
-    initAudioContext();
-    showTimerInterval = setInterval(() => {
-        showElapsedTime++;
-        updateChronometerUI();
-        
-        // Avanzar el tiempo del segmento actual
-        const curSeg = segmentsData[currentSegmentIdx];
-        if (curSeg) {
-            curSeg.elapsedSec++;
-            
-            // Si el segmento actual termina, pasar al siguiente
-            if (curSeg.elapsedSec >= curSeg.durationSec) {
-                curSeg.completed = true;
-                curSeg.elapsedSec = curSeg.durationSec;
-                
-                // Efecto de aviso sonoro (Ding sutil)
-                playDingSynth();
-                
-                if (currentSegmentIdx < segmentsData.length - 1) {
-                    currentSegmentIdx++;
-                } else {
-                    // Fin del show
-                    pauseShowTimer();
-                    alert("¡Fin del show! Felicidades por una gran animación 🥳");
-                }
-            }
-        }
-        
-        renderSegmentsList();
-    }, 1000);
-    
-    document.getElementById("chrono-start-btn")?.setAttribute("disabled", true);
-    document.getElementById("chrono-pause-btn")?.removeAttribute("disabled");
-    if (document.getElementById("chrono-status")) {
-        document.getElementById("chrono-status").textContent = "En Vivo";
-        document.getElementById("chrono-status").style.color = "var(--neon-green-real)";
-    }
-    
-    renderSegmentsList();
-}
-
-function pauseShowTimer() {
-    if (showTimerInterval) {
-        clearInterval(showTimerInterval);
-        showTimerInterval = null;
-    }
-    document.getElementById("chrono-start-btn")?.removeAttribute("disabled");
-    document.getElementById("chrono-pause-btn")?.setAttribute("disabled", true);
-    if (document.getElementById("chrono-status")) {
-        document.getElementById("chrono-status").textContent = "Pausado";
-        document.getElementById("chrono-status").style.color = "var(--neon-yellow)";
-    }
-    
-    renderSegmentsList();
-}
-
-function resetShowTimer() {
-    if (confirm("¿Estás seguro de que deseas reiniciar los temporizadores del show? Esto restablecerá todos los tramos.")) {
-        pauseShowTimer();
-        showElapsedTime = 0;
-        updateChronometerUI();
-        setupShowTimers();
-    }
-}
-
-
 // --- PLAYLIST UI & TABS ---
 function switchPlaylistTab(tabId) {
     const tabs = document.querySelectorAll(".tab-btn");
@@ -3135,8 +3053,9 @@ function switchPlaylistTab(tabId) {
     renderSongsList();
 
     // Auto-cambiar soundboard según la temática de la playlist
-    const thematicSounds = THEMATIC_SOUNDS[key];
-    const themeLabel = SOUNDBOARD_THEME_LABELS[key] || "🎉 Genérico";
+    const theme = key === "fiesta" ? getActiveParty()?.theme : key;
+    const thematicSounds = THEMATIC_SOUNDS[theme];
+    const themeLabel = SOUNDBOARD_THEME_LABELS[theme] || "🎉 Genérico";
     renderSoundboard(thematicSounds || GENERIC_SOUNDS, themeLabel);
     renderStagePlaylists();
 }
@@ -3150,6 +3069,7 @@ function getPlaylistLabel(key) {
         kpop: "Kpop",
         spiderman: "Spiderman",
         locales: "Mis canciones",
+        fiesta: "Mi fiesta",
         tarta: "Especial",
         mundo_samadry: "Especial"
     };
@@ -3230,6 +3150,7 @@ function searchAllSongs(q) {
     const query = normalizeVoiceText(q);
     const res = [];
     Object.keys(PLAYLISTS).forEach((key) => {
+        if (key === "fiesta") return; // son las mismas canciones de otras listas
         PLAYLISTS[key].forEach((song, index) => {
             const hay = normalizeVoiceText(`${song.title} ${song.artist} ${song.tag || ""}`);
             if (hay.includes(query)) res.push({ song, key, index });
@@ -3241,6 +3162,7 @@ function searchAllSongs(q) {
 function getAllFavoriteSongs() {
     const res = [];
     Object.keys(PLAYLISTS).forEach((key) => {
+        if (key === "fiesta") return;
         PLAYLISTS[key].forEach((song, index) => {
             if (isFavorite(song)) res.push({ song, key, index });
         });
@@ -3284,7 +3206,9 @@ function renderSongsList() {
     const songs = PLAYLISTS[viewPlaylistKey];
 
     if (!songs || songs.length === 0) {
-        if (viewPlaylistKey === "locales") {
+        if (viewPlaylistKey === "fiesta") {
+            listEl.innerHTML = `<p class="party-empty">Crea o elige una fiesta en «Fiesta» para ver aquí sus canciones en orden.</p>`;
+        } else if (viewPlaylistKey === "locales") {
             listEl.innerHTML = `
                 <div class="empty-state">
                     <p style="text-align: center; color: var(--text-secondary); padding: 30px 10px; font-size: 0.85rem;">
@@ -3438,6 +3362,7 @@ function removeLocalTrack(track) {
         }
     }
     PLAYLISTS.locales.splice(index, 1);
+    rebuildPartyPlaylist();
     if (track.id !== null) deleteLocalTrack(track.id);
     refreshCurrentView();
     renderStagePlaylists();
@@ -3583,6 +3508,7 @@ function loadLocalTracks() {
         };
         tx.oncomplete = () => {
             db.close();
+            rebuildPartyPlaylist();
             if (viewPlaylistKey === "locales") refreshCurrentView();
             renderStagePlaylists();
         };
@@ -3593,10 +3519,15 @@ function loadLocalTracks() {
 // --- NOTES STORAGE ---
 const liveNotes = document.getElementById("live-notes");
 
-liveNotes.value = localStorage.getItem("samadry_notes") || "";
-
+// Con una fiesta activa las notas son las suyas; sin fiesta, las generales
 liveNotes.addEventListener("input", (e) => {
-    localStorage.setItem("samadry_notes", e.target.value);
+    const party = getActiveParty();
+    if (party) {
+        party.notes = e.target.value;
+        saveParties();
+    } else {
+        localStorage.setItem("samadry_notes", e.target.value);
+    }
 });
 
 
@@ -3717,16 +3648,6 @@ function isUsableAudioFile(file) {
 
 // --- EVENT LISTENERS & HOTKEYS ---
 
-// Cambiar la duración del show en el selector
-document.getElementById("show-duration-select")?.addEventListener("change", () => {
-    setupShowTimers();
-});
-
-// Botones del Cronómetro General
-document.getElementById("chrono-start-btn")?.addEventListener("click", startShowTimer);
-document.getElementById("chrono-pause-btn")?.addEventListener("click", pauseShowTimer);
-document.getElementById("chrono-reset-btn")?.addEventListener("click", resetShowTimer);
-
 // Botones del Reproductor Principal
 document.getElementById("player-play-btn").addEventListener("click", togglePlay);
 document.getElementById("player-prev-btn").addEventListener("click", playPrev);
@@ -3788,7 +3709,7 @@ document.getElementById("fullscreen-btn").addEventListener("click", () => {
 });
 
 // Pestañas de Playlist
-["juegos", "piratas", "exploradores", "bluey", "kpop", "spiderman", "locales"].forEach((key) => {
+["juegos", "piratas", "exploradores", "bluey", "kpop", "spiderman", "locales", "fiesta"].forEach((key) => {
     document.getElementById(`tab-${key}`).addEventListener("click", () => switchPlaylistTab(`tab-${key}`));
 });
 
@@ -3971,7 +3892,7 @@ window.addEventListener("keydown", (e) => {
     }
 
     // Si el usuario está escribiendo en el cuadro de notas, no capturar atajos
-    if (document.activeElement === liveNotes || document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT") {
+    if (document.activeElement === liveNotes || document.querySelector(".modal:not(.hidden)") || document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT") {
         return;
     }
 
@@ -4100,7 +4021,8 @@ async function finishOfflineDownload({ urls, failed }) {
     showToast(broken.length
         ? `⚠️ ${urls.length - broken.length} guardadas y ${broken.length} con error. Inténtalo otra vez.`
         : `✅ ${urls.length} canción(es) listas sin conexión`);
-    refreshOfflineUrls();
+    await refreshOfflineUrls();
+    document.dispatchEvent(new Event("samadry:downloaded"));
 }
 
 // --- Descargar todas las canciones para uso sin conexión ---
@@ -4280,12 +4202,11 @@ window.addEventListener("DOMContentLoaded", async () => {
     refreshOfflineUrls();
     loadSFXManifest();
     loadHostedPlaylists().then(() => {
+        rebuildPartyPlaylist();
         refreshCurrentView();
         renderStagePlaylists();
     });
     
-    // Configurar temporizadores por defecto
-    setupShowTimers();
     
     // Dibujar ondas ambientales en canvas antes de interactuar (simulado sin audio context)
     const canvas = document.getElementById("audio-visualizer");

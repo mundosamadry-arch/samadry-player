@@ -5,9 +5,23 @@ Ultima actualizacion: 2026-12-22
 ## Estado actual resumido
 
 - Web publicada: `https://mundosamadry-arch.github.io/` (repo `mundosamadry-arch.github.io`). El repo `samadry-player` tambien publica solo, desde `main`, en `https://mundosamadry-arch.github.io/samadry-player/`. **Un push a `main` de cualquiera de los dos es una publicacion: pedir OK a Samuel.**
-- Al publicar en el repo raiz hay que copiar: `index.html`, `index.css`, `app.js`, `sw.js`, `catalogo.html`, `manifest.json`, `playlists.json`, `icon.svg` e `icon-*.png`.
+- Al publicar en el repo raiz hay que copiar: `index.html`, `index.css`, `app.js`, `show.js`, la carpeta `sfx/`, `sw.js`, `catalogo.html`, `manifest.json`, `playlists.json`, `icon.svg` e `icon-*.png`.
 - La musica esta en `https://animacionesinfantilesmusicales.com/player/samadry-audio/`. Solo la lista Juegos (4 canciones) y las especiales (Tarta y Mundo Samadry) tienen musica; las otras cinco listas estan vacias.
 - Spotify es opcional, requiere Premium y sigue sin probarse con una cuenta real.
+
+## Version "fiestas" del 2026-12-22 (en git local; SIN PUBLICAR, falta el OK de Samuel)
+
+Codigo nuevo en `show.js` (se carga despues de `app.js` y usa sus variables). Sustituye al temporizador antiguo.
+
+- **Fiestas:** nombre, fecha, tematica, ninos, canciones en orden, guion y notas propias. Se guardan en `localStorage` (`samadry_parties`, `samadry_active_party`) y salen en la lista `PLAYLISTS.fiesta`. Se envian con un enlace `#fiesta=...`: **el enlace contiene los nombres de los ninos**; las canciones propias del dispositivo no viajan.
+- **Guion con tiempos:** guarda la hora de inicio (`samadry_show_clock`), asi que sigue bien tras recargar. Avisa al acabar cada momento.
+- **"Listo para el show":** canciones, descargas, volumen, bateria y prueba de altavoz.
+- **Escenario:** siguiente cancion y tiempo restante, estatuas (corte sin fundido), parada sorpresa (8-25 s) y bloqueo de pantalla (mantener pulsado 1,2 s).
+- **Voz:** dos modos (`samadry_voice_mode`): "button" (una orden por pulsacion, por defecto) y "always". Se elige en la ventana de comandos de voz.
+- **iPhone/iPad:** no dejan cambiar `audio.volume`. Sin CORS en el hosting, "bajar musica" pausa y sigue, y no hay fundido. Con CORS, la app lo detecta sola y pasa la musica por Web Audio, con volumen y fundidos.
+- **Efectos grabados:** `sfx/manifest.json` = `{"id_del_sonido": "archivo.mp3"}`. Vacio de momento: suenan los sintetizados. El primer lote se genero en ElevenLabs, flow `YQ0o6qo0MmtAJ1IrS4Np` (unos 20 sonidos; falta el resto), pero no se pudo descargar: el conector rechazaba los parametros de tipo lista en esa sesion y el navegador integrado no tenia la sesion iniciada.
+
+Probado en Chrome de escritorio a tamano movil, con el iPhone y la voz **simulados**. Sin probar: iPhone, Android y microfono reales.
 
 ## Revision del 2026-12-22 (publicada ese dia en las dos direcciones, con OK de Samuel)
 
@@ -40,7 +54,7 @@ Samadry Player es una app web estatica para animadores infantiles. Incluye:
 - Reproductor de musica por playlists.
 - Carga de canciones locales desde el navegador.
 - Banco de sonidos.
-- Temporizador de show.
+- Fiestas preparadas con guion y tiempos (`show.js`).
 - Notas locales.
 - Integracion prevista con Spotify Premium.
 - Asistente de voz.
@@ -52,7 +66,8 @@ La app principal esta hecha con HTML, CSS y JavaScript sin framework.
 
 - `index.html`: estructura de la aplicacion.
 - `index.css`: estilos visuales.
-- `app.js`: logica completa de reproductor, soundboard, timers, Spotify y voz.
+- `app.js`: logica completa de reproductor, soundboard, Spotify y voz.
+- `show.js`: fiestas, guion, revision previa, juegos y bloqueo del modo Escenario.
 - `README.md`: instrucciones de uso.
 - `package.json`: script para levantar servidor local.
 - `.gitignore`: excluye `node_modules`, `.env` y zips.

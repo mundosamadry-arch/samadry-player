@@ -6,7 +6,7 @@
 // Sube este número cuando cambies el contenido del propio SW para forzar
 // la limpieza de cachés antiguas. El contenido de la app (app.js, index.html)
 // se actualiza solo gracias a la estrategia network-first.
-const CACHE_VERSION = "samadry-v6";
+const CACHE_VERSION = "samadry-v7";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 // Sin versión a propósito: actualizar la app no debe borrar la música descargada.
 const AUDIO_CACHE = "samadry-audio";
@@ -17,6 +17,8 @@ const SHELL_ASSETS = [
     "./",
     "./index.html",
     "./app.js",
+    "./show.js",
+    "./sfx/manifest.json",
     "./index.css",
     "./catalogo.html",
     "./manifest.json",
@@ -108,6 +110,7 @@ async function audioResponse(req) {
     const hit = await cache.match(req.url);
     if (!hit) return fetch(req);
     if (hit.type !== "opaque") return partialResponse(req, hit);
+    if (req.mode === "cors") return fetch(req); // una copia opaca no sirve para Web Audio
     // Copia opaca: no permite saltar dentro de la canción, así que con red es mejor la red
     if (!self.navigator.onLine) return hit;
     try {

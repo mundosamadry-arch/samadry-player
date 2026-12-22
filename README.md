@@ -50,7 +50,15 @@ Para poder reproducir música directamente desde tu cuenta Premium de Spotify de
 
 ---
 
+## 🎉 Fiestas y modo Escenario
+
+- **＋ Nueva** (panel Fiesta): prepara el cumple con sus canciones en orden, los niños y el guion con tiempos. **✏️ → Enviar a un animador** crea un enlace; lleva los nombres de los niños, así que envíalo solo a quien deba verlo.
+- **✅ ¿Listo para el show?** revisa la música, las descargas y la batería. Púlsalo antes de salir, con internet.
+- **🎬 Escenario:** 🧊 Estatuas corta la música al instante, 🎲 Parada sorpresa la corta sola entre 8 y 25 segundos y 🔒 evita toques sin querer.
+
 ## 🎤 Asistente de Voz con comandos directos
+
+Por defecto escucha **una orden cada vez que pulsas 🎙️**. Para fiestas tranquilas puedes elegir «Todo el rato» en la ventana de comandos de voz.
 
 Para activar el asistente de voz, haz clic en el icono del **Micrófono (🎙️)** en el encabezado y concede los permisos de micrófono al navegador. Cuando esté activo, el botón parpadeará en color rojo neón.
 

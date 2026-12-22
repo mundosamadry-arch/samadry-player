@@ -78,7 +78,20 @@
         <main class="main-grid">
             
             <!-- COLUMNA IZQUIERDA: ACCESOS RÁPIDOS Y GUION -->
-            <section class="panel timer-panel" aria-label="Accesos Rápidos">
+            <section class="panel timer-panel" aria-label="Fiesta y accesos rápidos">
+                <div class="panel-header">
+                    <h2>🎉 Fiesta</h2>
+                </div>
+                <div class="party-box">
+                    <div class="party-row">
+                        <select id="party-select" class="custom-select" aria-label="Fiesta activa"></select>
+                        <button id="party-edit" class="btn btn-secondary" title="Editar fiesta" aria-label="Editar fiesta">✏️</button>
+                        <button id="party-new" class="btn btn-secondary">＋ Nueva</button>
+                    </div>
+                    <div id="party-info" class="party-info"></div>
+                    <div id="show-clock" class="show-clock hidden"></div>
+                    <button id="ready-btn" class="btn ready-btn">✅ ¿Listo para el show?</button>
+                </div>
                 <div class="panel-header">
                     <h2>🎵 Accesos Rápidos</h2>
                 </div>
@@ -142,6 +155,7 @@
                         <button id="fav-toggle-btn" title="Ver favoritas">⭐</button>
                     </div>
                     <div class="playlist-tabs" role="tablist">
+                        <button id="tab-fiesta" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-fiesta">🎉 Mi fiesta</button>
                         <button id="tab-juegos" class="tab-btn active" role="tab" aria-selected="true" aria-controls="playlist-juegos">🏃 Juegos</button>
                         <button id="tab-piratas" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-piratas">🏴‍☠️ Piratas</button>
                         <button id="tab-exploradores" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-exploradores">🧭 Exploradores</button>
@@ -211,6 +225,14 @@
             <h2 id="voice-commands-title">🎙️ Comandos de voz</h2>
             <p class="modal-desc">Consulta lo que puedes decir y añade tus propias frases. Los cambios se guardan en este dispositivo.</p>
 
+            <div class="voice-command-field">
+                <label for="voice-mode-select">Cuándo escucha</label>
+                <select id="voice-mode-select" class="custom-select">
+                    <option value="button">Al pulsar 🎙️: una orden cada vez</option>
+                    <option value="always">Todo el rato (fiestas tranquilas)</option>
+                </select>
+            </div>
+
             <div class="voice-command-help">
                 <strong>Para pedir una canción:</strong>
                 <span>“Pon Superhéroe”</span>
@@ -270,10 +292,14 @@
                 <div id="stage-track-title" class="stage-track-title">Selecciona una pista</div>
                 <div id="stage-track-sub" class="stage-track-sub">Listado temático</div>
             </div>
+            <button id="stage-lock-btn" class="stage-exit" title="Bloquear la pantalla" aria-label="Bloquear la pantalla">🔒</button>
             <button id="stage-exit-btn" class="stage-exit" title="Salir del modo escenario">✕</button>
         </div>
 
         <div class="stage-progress"><div id="stage-progress-fill" class="stage-progress-fill"></div></div>
+
+        <div class="stage-times"><span id="stage-next-track"></span><strong id="stage-remaining"></strong></div>
+        <div id="stage-clock" class="show-clock hidden"></div>
 
         <div id="stage-voice-status" class="stage-voice-status" aria-live="polite">Micrófono apagado</div>
 
@@ -285,6 +311,11 @@
             <button id="stage-play" class="stage-btn play" title="Reproducir / Pausar">▶️</button>
             <button id="stage-next" class="stage-btn" title="Siguiente">⏭️</button>
             <button id="stage-duck" class="stage-btn duck" title="Bajar música para hablar">🔉</button>
+        </div>
+
+        <div class="stage-games">
+            <button id="stage-freeze" class="stage-btn">🧊 Estatuas</button>
+            <button id="stage-random" class="stage-btn">🎲 Parada sorpresa</button>
         </div>
 
         <div class="stage-quick">
@@ -299,10 +330,70 @@
         <div id="stage-sounds" class="stage-sounds"></div>
     </div>
 
+    <!-- BLOQUEO DEL MODO ESCENARIO -->
+    <div id="stage-lock" class="stage-lock hidden">
+        <button id="stage-unlock">🔒 Mantén pulsado para desbloquear</button>
+    </div>
+
+    <!-- EDITOR DE FIESTAS -->
+    <div id="party-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="party-modal-title">
+        <form id="party-form" class="modal-content party-modal-content">
+            <button type="button" class="close-btn close-btn-button" data-close-modal aria-label="Cerrar">&times;</button>
+            <h2 id="party-modal-title">Fiesta</h2>
+            <label>Nombre<input id="party-name" class="custom-input" maxlength="60" required placeholder="Cumple de Lucía"></label>
+            <div class="party-cols">
+                <label>Fecha<input id="party-date" class="custom-input" type="date"></label>
+                <label>Temática<select id="party-theme" class="custom-select"></select></label>
+            </div>
+            <label>Protagonistas y niños<input id="party-kids" class="custom-input" maxlength="300" placeholder="Lucía (6 años), Marco, Alba…"></label>
+
+            <h3>Canciones, en orden</h3>
+            <ol id="party-tracks" class="party-tracks"></ol>
+            <div class="party-row">
+                <select id="party-add-track" class="custom-select" aria-label="Canción para añadir"></select>
+                <button type="button" id="party-add-btn" class="btn btn-secondary">＋ Añadir</button>
+            </div>
+
+            <h3>Guion con tiempos</h3>
+            <div id="party-schedule" class="party-schedule"></div>
+            <div class="party-row">
+                <button type="button" id="party-add-moment" class="btn btn-secondary">＋ Momento</button>
+                <select id="party-template" class="custom-select" aria-label="Usar un guion de ejemplo">
+                    <option value="">Usar un ejemplo…</option>
+                    <option value="60">1 hora</option>
+                    <option value="90">1 hora y media</option>
+                    <option value="120">2 horas</option>
+                </select>
+            </div>
+
+            <div class="party-actions">
+                <button type="submit" class="btn btn-success">Guardar</button>
+                <button type="button" id="party-share" class="btn btn-secondary">Enviar a un animador</button>
+                <button type="button" id="party-delete" class="btn btn-outline-danger">Borrar</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- REVISIÓN ANTES DEL SHOW -->
+    <div id="ready-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ready-title">
+        <div class="modal-content party-modal-content">
+            <button type="button" class="close-btn close-btn-button" data-close-modal aria-label="Cerrar">&times;</button>
+            <h2 id="ready-title">¿Listo para el show?</h2>
+            <p id="ready-summary" class="ready-summary" aria-live="polite"></p>
+            <ul id="ready-list" class="ready-list"></ul>
+            <div class="party-actions">
+                <button type="button" id="ready-download" class="btn btn-success">Descargar lo que falta</button>
+                <button type="button" id="ready-sound" class="btn btn-secondary">🔊 Probar altavoz</button>
+                <button type="button" id="ready-again" class="btn btn-secondary">Repetir</button>
+            </div>
+        </div>
+    </div>
+
     <!-- AUDIO ELEMENT NATIVO (PARA ARCHIVOS Y STREAMING) -->
     <audio id="native-audio-player"></audio>
 
     <!-- JS MAIN SCRIPT (la actualización la gestiona el Service Worker) -->
     <script src="app.js"></script>
+    <script src="show.js"></script>
 </body>
 </html>
