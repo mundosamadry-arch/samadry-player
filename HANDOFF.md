@@ -9,7 +9,7 @@ Ultima actualizacion: 2026-12-22
 - La musica esta en `https://animacionesinfantilesmusicales.com/player/samadry-audio/`. Solo la lista Juegos (4 canciones) y las especiales (Tarta y Mundo Samadry) tienen musica; las otras cinco listas estan vacias.
 - Spotify es opcional, requiere Premium y sigue sin probarse con una cuenta real.
 
-## Revision del 2026-12-22 (en local; mirar `git status` para saber si esta publicada)
+## Revision del 2026-12-22 (publicada ese dia en las dos direcciones, con OK de Samuel)
 
 Fallos encontrados y arreglados:
 
