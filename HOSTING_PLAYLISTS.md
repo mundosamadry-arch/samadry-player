@@ -3,7 +3,7 @@
 La app lee las listas desde este archivo publico:
 
 ```text
-https://animacionesinfantilesmusicales.com/samadry-audio/playlists.json
+https://animacionesinfantilesmusicales.com/player/samadry-audio/playlists.json
 ```
 
 ## Carpetas que debes crear
@@ -11,18 +11,18 @@ https://animacionesinfantilesmusicales.com/samadry-audio/playlists.json
 Dentro de Hostinger, en:
 
 ```text
-public_html/samadry-audio/
+public_html/player/samadry-audio/
 ```
 
 Crea estas carpetas:
 
 ```text
-public_html/samadry-audio/juegos-generica/
-public_html/samadry-audio/piratas/
-public_html/samadry-audio/exploradores/
-public_html/samadry-audio/bluey/
-public_html/samadry-audio/kpop/
-public_html/samadry-audio/spiderman/
+public_html/player/samadry-audio/juegos-generica/
+public_html/player/samadry-audio/piratas/
+public_html/player/samadry-audio/exploradores/
+public_html/player/samadry-audio/bluey/
+public_html/player/samadry-audio/kpop/
+public_html/player/samadry-audio/spiderman/
 ```
 
 ## Archivo playlists.json
@@ -30,7 +30,7 @@ public_html/samadry-audio/spiderman/
 En la carpeta:
 
 ```text
-public_html/samadry-audio/
+public_html/player/samadry-audio/
 ```
 
 sube un archivo llamado exactamente:

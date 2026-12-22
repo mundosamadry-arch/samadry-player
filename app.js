@@ -97,6 +97,7 @@ const VOICE_COMMAND_DEFINITIONS = [
     { id: "playlist-bluey", label: "Empezar Bluey", icon: "💙", mode: "direct", phrases: ["empieza Bluey"] },
     { id: "playlist-kpop", label: "Empezar Kpop", icon: "🎤", mode: "direct", phrases: ["empieza Kpop"] },
     { id: "playlist-spiderman", label: "Empezar Spiderman", icon: "🕷️", mode: "direct", phrases: ["empieza Spiderman"] },
+    { id: "playlist-locales", label: "Empezar Mis canciones", icon: "📁", mode: "direct", phrases: ["empieza mis canciones"] },
     { id: "tarta", label: "Momento Tarta", icon: "🎂", mode: "direct", phrases: ["momento tarta"] },
     { id: "mundo", label: "Mundo Samadry", icon: "🌟", mode: "direct", phrases: ["momento mundo"] },
     { id: "sfx-applause", label: "Sonido de aplausos", icon: "👏", mode: "direct", phrases: ["aplausos"] },
@@ -120,6 +121,19 @@ function normalizeVoiceText(value) {
         .trim();
 }
 
+// ¿Contiene la frase, como palabras completas? ("prisa" no activa "risa").
+// Una orden de una sola palabra solo vale en frases cortas: así "el siguiente
+// juego es para todos" no cambia de canción en mitad del show.
+function hasPhrase(text, phrase, strictLength = true) {
+    if (!phrase) return false;
+    if (strictLength && !phrase.includes(" ") && text.split(" ").length > 4) return false;
+    return ` ${text} `.includes(` ${phrase} `);
+}
+
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 function getCustomVoiceCommands() {
     try {
         const saved = JSON.parse(localStorage.getItem(VOICE_COMMANDS_STORAGE_KEY) || "[]");
@@ -139,7 +153,8 @@ const STAGE_PLAYLISTS = [
     ["exploradores", "🧭", "Exploradores"],
     ["bluey", "💙", "Bluey"],
     ["kpop", "🎤", "Kpop"],
-    ["spiderman", "🕷️", "Spiderman"]
+    ["spiderman", "🕷️", "Spiderman"],
+    ["locales", "📁", "Mis canciones"]
 ];
 
 function initAudioContext() {
@@ -1342,7 +1357,7 @@ function renderStagePlaylists() {
     STAGE_PLAYLISTS.forEach(([key, emoji, label]) => {
         const button = document.createElement("button");
         const count = PLAYLISTS[key]?.length || 0;
-        button.className = `stage-playlist ${currentPlaylistKey === key ? "active" : ""}`;
+        button.className = `stage-playlist ${viewPlaylistKey === key ? "active" : ""}`;
         button.disabled = count === 0;
         button.innerHTML = `<span>${emoji}</span><strong>${label}</strong><small>${count} ${count === 1 ? "canción" : "canciones"}</small>`;
         button.addEventListener("click", async () => {
@@ -1389,7 +1404,7 @@ function openStageMode() {
     const db = document.getElementById("stage-duck");
     if (db) db.classList.toggle("active-duck", isDucked);
     el.classList.remove("hidden");
-    try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (e) {}
+    document.documentElement.requestFullscreen?.()?.catch(() => {}); // si el navegador no deja, seguir sin ella
 }
 
 function closeStageMode() {
@@ -1456,14 +1471,14 @@ function runCustomVoiceCommand(transcript) {
         const definition = VOICE_COMMAND_DEFINITIONS.find((item) => item.id === command.actionId);
         if (!definition) continue;
         const phrase = normalizeVoiceText(command.phrase);
-        if (phrase && normalizedTranscript.includes(phrase)) {
+        if (hasPhrase(normalizedTranscript, phrase, false)) {
             return executeVoiceAction(command.actionId);
         }
     }
 
     for (const definition of VOICE_COMMAND_DEFINITIONS) {
         const matchesDefault = definition.phrases.some((phrase) =>
-            normalizedTranscript.includes(normalizeVoiceText(phrase))
+            hasPhrase(normalizedTranscript, normalizeVoiceText(phrase))
         );
         if (matchesDefault) {
             return executeVoiceAction(definition.id);
@@ -1643,7 +1658,16 @@ function processVoiceCommand(transcript) {
     const now = Date.now();
     if (now - _lastCommandAt < 2000) return; // Cooldown 2s entre comandos
 
-    transcript = normalizeVoiceText(transcript);
+    transcript = normalizeVoiceText(transcript).replace(/^(oye |hola )?samadry (?=.)/, "");
+
+    // "Pon Superhéroe": si pide una canción que existe, tiene prioridad sobre los efectos
+    const request = transcript.match(/^(?:pon|reproduce|busca)(?: la)?(?: cancion| musica)?(?: de)? (.+)$/);
+    if (request && !spotifyConnected && findSongByText(request[1], true)) {
+        _lastCommandAt = now;
+        searchAndPlayLocal(request[1]);
+        return;
+    }
+
     if (runCustomVoiceCommand(transcript)) {
         _lastCommandAt = now;
         return;
@@ -1720,58 +1744,58 @@ function processVoiceCommand(transcript) {
 
     // Sinónimos y peticiones directas. "Samadry" sigue siendo opcional.
     if (transcript) {
-        let cleanText = transcript.replace(/.*samadry/, "").trim();
+        let cleanText = transcript;
         
         // --- 1. Disparo de Sonidos (Soundboard) ---
-        if (cleanText.includes("aplausos") || cleanText.includes("aplauso") || cleanText.includes("ovacion")) {
+        if (hasPhrase(cleanText, "aplausos") || hasPhrase(cleanText, "aplauso") || hasPhrase(cleanText, "ovacion")) {
             _lastCommandAt = now;
             triggerSFX("applause");
             showToast("Voz: Aplausos 👏");
             return;
         }
-        if (cleanText.includes("redoble") || cleanText.includes("tambor") || cleanText.includes("tambores")) {
+        if (hasPhrase(cleanText, "redoble") || hasPhrase(cleanText, "tambor") || hasPhrase(cleanText, "tambores")) {
             _lastCommandAt = now;
             triggerSFX("drumroll");
             showToast("Voz: Redoble 🥁");
             return;
         }
-        if (cleanText.includes("magia") || cleanText.includes("magico") || cleanText.includes("varita")) {
+        if (hasPhrase(cleanText, "magia") || hasPhrase(cleanText, "magico") || hasPhrase(cleanText, "varita")) {
             _lastCommandAt = now;
             triggerSFX("magic");
             showToast("Voz: Mágico 🪄");
             return;
         }
-        if (cleanText.includes("bocina") || cleanText.includes("trompeta")) {
+        if (hasPhrase(cleanText, "bocina") || hasPhrase(cleanText, "trompeta")) {
             _lastCommandAt = now;
             triggerSFX("horn");
             showToast("Voz: Bocina 🎺");
             return;
         }
-        if (cleanText.includes("risas") || cleanText.includes("risa") || cleanText.includes("risitas")) {
+        if (hasPhrase(cleanText, "risas") || hasPhrase(cleanText, "risa") || hasPhrase(cleanText, "risitas")) {
             _lastCommandAt = now;
             triggerSFX("laughs");
             showToast("Voz: Risas 😆");
             return;
         }
-        if (cleanText.includes("suspenso") || cleanText.includes("misterio") || cleanText.includes("tension")) {
+        if (hasPhrase(cleanText, "suspenso") || hasPhrase(cleanText, "misterio") || hasPhrase(cleanText, "tension")) {
             _lastCommandAt = now;
             triggerSFX("suspense");
             showToast("Voz: Suspenso 🕵️");
             return;
         }
-        if (cleanText.includes("ding") || cleanText.includes("campana") || cleanText.includes("correcto")) {
+        if (hasPhrase(cleanText, "ding") || hasPhrase(cleanText, "campana") || hasPhrase(cleanText, "correcto")) {
             _lastCommandAt = now;
             triggerSFX("ding");
             showToast("Voz: Ding! 🔔");
             return;
         }
-        if (cleanText.includes("fallo") || cleanText.includes("error") || cleanText.includes("incorrecto")) {
+        if (hasPhrase(cleanText, "fallo") || hasPhrase(cleanText, "error") || hasPhrase(cleanText, "incorrecto")) {
             _lastCommandAt = now;
             triggerSFX("error");
             showToast("Voz: Fallo 💥");
             return;
         }
-        if (cleanText.includes("silbato") || cleanText.includes("pito") || cleanText.includes("arbitro")) {
+        if (hasPhrase(cleanText, "silbato") || hasPhrase(cleanText, "pito") || hasPhrase(cleanText, "arbitro")) {
             _lastCommandAt = now;
             triggerSFX("whistle");
             showToast("Voz: Silbato 🗣️");
@@ -1779,7 +1803,7 @@ function processVoiceCommand(transcript) {
         }
         
         // --- 2. Búsqueda y Reproducción de Música (Spotify / Local) ---
-        if (cleanText.includes("pon la cancion de") || cleanText.includes("busca la cancion de") || cleanText.includes("pon la musica de") || cleanText.startsWith("pon ") || cleanText.startsWith("reproduce ")) {
+        if (hasPhrase(cleanText, "pon la cancion de") || hasPhrase(cleanText, "busca la cancion de") || hasPhrase(cleanText, "pon la musica de") || cleanText.startsWith("pon ") || cleanText.startsWith("reproduce ")) {
             let songQuery = cleanText
                 .replace(/pon la cancion de/, "")
                 .replace(/busca la cancion de/, "")
@@ -1801,25 +1825,25 @@ function processVoiceCommand(transcript) {
         }
 
         // --- 3. Controles de Reproducción ---
-        if (cleanText === "pausa" || cleanText === "para" || cleanText.includes("para la musica") || cleanText.includes("parar musica") || cleanText.includes("pausar musica")) {
+        if (cleanText === "pausa" || cleanText === "para" || hasPhrase(cleanText, "para la musica") || hasPhrase(cleanText, "parar musica") || hasPhrase(cleanText, "pausar musica")) {
             _lastCommandAt = now;
             pauseCurrentTrack();
             showToast("Voz: Música pausada ⏸️");
             return;
         }
-        if (cleanText.includes("reproduce") || cleanText.includes("continua") || cleanText.includes("play") || cleanText.includes("sonar")) {
+        if (hasPhrase(cleanText, "reproduce") || hasPhrase(cleanText, "continua") || hasPhrase(cleanText, "play") || hasPhrase(cleanText, "sonar")) {
             _lastCommandAt = now;
             playCurrentTrack();
             showToast("Voz: Música iniciada ▶️");
             return;
         }
-        if (cleanText.includes("siguiente") || cleanText.includes("salta") || cleanText.includes("pasar")) {
+        if (hasPhrase(cleanText, "siguiente") || hasPhrase(cleanText, "salta") || hasPhrase(cleanText, "pasar")) {
             _lastCommandAt = now;
             playNext();
             showToast("Voz: Siguiente canción ⏭️");
             return;
         }
-        if (cleanText.includes("anterior") || cleanText.includes("atras") || cleanText.includes("volver")) {
+        if (hasPhrase(cleanText, "anterior") || hasPhrase(cleanText, "atras") || hasPhrase(cleanText, "volver")) {
             _lastCommandAt = now;
             playPrev();
             showToast("Voz: Canción anterior ⏮️");
@@ -1894,6 +1918,9 @@ function showToast(msg) {
     
     const toast = document.createElement("div");
     toast.className = "custom-toast";
+    toast.textContent = msg;
+    toast.setAttribute("role", "status");
+    toast.style.maxWidth = "90vw";
     toast.style.position = "fixed";
     toast.style.bottom = "80px";
     toast.style.left = "50%";
@@ -2021,7 +2048,19 @@ async function refreshSpotifyTokenIfNeeded() {
     return data.access_token;
 }
 
+// El SDK solo se descarga si el animador usa Spotify: así no frena el arranque
+// de la app cuando la conexión de la sala es mala.
+function loadSpotifySdk() {
+    if (document.getElementById("spotify-sdk")) return;
+    const script = document.createElement("script");
+    script.id = "spotify-sdk";
+    script.src = "https://sdk.scdn.co/spotify-player.js";
+    script.async = true;
+    document.head.appendChild(script);
+}
+
 async function initSpotifyPlayerIfReady() {
+    if (!spotifySdkReady) loadSpotifySdk();
     if (!spotifySdkReady || spotifyPlayerConnecting || spotifyPlayer) return;
     
     const savedClientId = localStorage.getItem("spotify_client_id");
@@ -2037,7 +2076,7 @@ async function initSpotifyPlayerIfReady() {
     
     spotifyPlayer = new Spotify.Player({
         name: 'SamadryPlayer Web Console',
-        getOAuthToken: cb => { cb(token); },
+        getOAuthToken: async (cb) => { cb((await refreshSpotifyTokenIfNeeded()) || token); },
         volume: parseFloat(document.getElementById("master-volume-slider").value)
     });
     
@@ -2061,7 +2100,7 @@ async function initSpotifyPlayerIfReady() {
     
     // Escuchar cambios de estado (canción activa, pausa, volumen)
     spotifyPlayer.addListener('player_state_changed', state => {
-        if (!state) return;
+        if (!state || activePlaybackSource !== "spotify") return;
         
         const track = state.track_window.current_track;
         if (track) {
@@ -2138,9 +2177,7 @@ function normalizeHostedTrack(rawTrack, playlistKey) {
 async function loadSFXManifest() {
     const manifestUrl = `${AUDIO_LIBRARY_BASE_URL}sfx/sfx-manifest.json`;
     try {
-        const res = await fetch(`${manifestUrl}?v=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) return; // Sin manifest → silencioso, usa sintetizador
-        const data = await res.json();
+        const data = await fetchJson(`${manifestUrl}?v=${Date.now()}`);
         hostedSfxUrls = data;
         const count = Object.keys(data).length;
         if (count > 0) {
@@ -2159,28 +2196,57 @@ async function loadSFXManifest() {
     }
 }
 
-async function loadHostedPlaylists() {
+const SAVED_CATALOG_KEY = "samadry_saved_catalog";
+
+async function fetchJson(url, timeoutMs = 6000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-        const response = await fetch(`${HOSTED_PLAYLIST_MANIFEST_URL}?v=${Date.now()}`, { cache: "no-store" });
-        if (!response.ok) {
-            throw new Error(`No se pudo cargar playlists.json (${response.status})`);
+        const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return await response.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function applyCatalog(manifest) {
+    // Las listas pueden llegar con música sonando: conservar la pista actual por su dirección
+    const playing = PLAYLISTS[currentPlaylistKey]?.[currentTrackIndex];
+    Object.keys(PLAYLISTS).forEach((key) => {
+        if (key === "locales" || !Array.isArray(manifest?.[key])) return;
+        PLAYLISTS[key] = manifest[key].map((track) => normalizeHostedTrack(track, key)).filter(Boolean);
+    });
+    if (playing && currentPlaylistKey !== "locales") {
+        const index = PLAYLISTS[currentPlaylistKey].findIndex((song) => song.url === playing.url);
+        if (index !== -1) {
+            currentTrackIndex = index;
+        } else {
+            PLAYLISTS[currentPlaylistKey].unshift(playing);
+            currentTrackIndex = 0;
         }
-        
-        const manifest = await response.json();
-        Object.keys(PLAYLISTS).forEach((key) => {
-            if (key === "locales" || !Array.isArray(manifest[key])) return;
-            
-            const tracks = manifest[key]
-                .map((track) => normalizeHostedTrack(track, key))
-                .filter(Boolean);
-            
-            PLAYLISTS[key] = tracks;
-        });
-        
-        document.getElementById("audio-source-status").textContent = "Modo: Listas del hosting cargadas";
+    }
+}
+
+// Orden: hosting → última copia buena de este dispositivo → playlists.json publicado
+// con la app → listas integradas en el código.
+async function loadHostedPlaylists() {
+    const status = document.getElementById("audio-source-status");
+    try {
+        const manifest = await fetchJson(`${HOSTED_PLAYLIST_MANIFEST_URL}?v=${Date.now()}`);
+        applyCatalog(manifest);
+        localStorage.setItem(SAVED_CATALOG_KEY, JSON.stringify(manifest));
+        status.textContent = "Listas actualizadas";
+        return;
     } catch (err) {
-        console.warn("No se pudieron cargar las listas del hosting. Se usaran las listas integradas.", err);
-        document.getElementById("audio-source-status").textContent = "Modo: Listas integradas";
+        console.warn("No se pudo leer playlists.json del hosting:", err.message);
+    }
+    try {
+        const saved = JSON.parse(localStorage.getItem(SAVED_CATALOG_KEY) || "null");
+        applyCatalog(saved || await fetchJson("playlists.json"));
+        status.textContent = saved ? "Listas guardadas en este dispositivo" : "Listas incluidas en la app";
+    } catch (err) {
+        status.textContent = "Listas básicas";
     }
 }
 
@@ -2244,6 +2310,8 @@ async function searchAndPlaySpotify(query) {
 
 function playSpotifyTrackUri(uri, token) {
     activePlaybackSource = "spotify";
+    userWantsPlayback = false;
+    stopCrossfadeTail();
     nativePlayer.pause();
     document.getElementById("audio-source-status").textContent = "Modo: Spotify Premium Activo 🟢";
     
@@ -2258,30 +2326,29 @@ function playSpotifyTrackUri(uri, token) {
     .catch(err => console.error("Error al mandar orden de reproducción:", err));
 }
 
-function searchAndPlayLocal(query) {
-    let matchedSong = null;
-    let matchedPlaylist = "";
-    let matchedIndex = -1;
-    
-    for (const key in PLAYLISTS) {
-        const list = PLAYLISTS[key];
-        const idx = list.findIndex(s => s.title.toLowerCase().includes(query) || s.artist.toLowerCase().includes(query));
-        if (idx !== -1) {
-            matchedSong = list[idx];
-            matchedPlaylist = key;
-            matchedIndex = idx;
-            break;
+// Busca ignorando tildes y mayúsculas. Primero por título y, si no, por artista.
+function findSongByText(query, titleOnly = false) {
+    const q = normalizeVoiceText(query);
+    if (!q) return null;
+    for (const field of titleOnly ? ["title"] : ["title", "artist"]) {
+        for (const key in PLAYLISTS) {
+            const index = PLAYLISTS[key].findIndex((song) => normalizeVoiceText(song[field]).includes(q));
+            if (index !== -1) return { key, index, song: PLAYLISTS[key][index] };
         }
     }
-    
-    if (matchedSong) {
-        switchPlaylistTab(`tab-${matchedPlaylist}`);
-        loadTrack(matchedPlaylist, matchedIndex);
-        playCurrentTrack();
-        showToast(`Reproduciendo local: ${matchedSong.title}`);
-    } else {
-        showToast(`No se encontró "${query}" localmente.`);
+    return null;
+}
+
+function searchAndPlayLocal(query) {
+    const match = findSongByText(query);
+    if (!match) {
+        showToast(`No encuentro "${query}" en tus listas.`);
+        return;
     }
+    switchPlaylistTab(`tab-${match.key}`);
+    loadTrack(match.key, match.index);
+    playCurrentTrack();
+    showToast(`▶️ ${match.song.title}`);
 }
 
 
@@ -2289,7 +2356,10 @@ function searchAndPlayLocal(query) {
 const nativePlayer = document.getElementById("native-audio-player");
 nativePlayer.preload = "auto";
 nativePlayer.playsInline = true;
-let currentPlaylistKey = "juegos";
+let currentPlaylistKey = "juegos"; // lista que está SONANDO
+let viewPlaylistKey = "juegos";    // lista que se está MIRANDO (cambiar de pestaña no corta el show)
+const SPECIAL_PLAYLISTS = ["tarta", "mundo_samadry"];
+let returnPoint = null; // dónde estaba el show antes de una canción especial
 let currentTrackIndex = -1;
 let isLooping = false;
 let activePlaybackSource = "native";
@@ -2327,6 +2397,33 @@ function getTargetVolume() {
     return (isDucked || voiceDuckActive) ? base * 0.15 : base;
 }
 
+// Corta la cola del fundido (al pausar, parar o cambiar de canción a mano)
+function stopCrossfadeTail() {
+    const tail = crossfadePlayer;
+    if (!tail) return;
+    crossfadePlayer = null;
+    clearInterval(tail._fadeTimer);
+    tail.pause();
+    if (tail._objectUrl) URL.revokeObjectURL(tail._objectUrl);
+}
+
+// Un fallo en directo se avisa sin ventanas que bloqueen la pantalla
+function handlePlaybackError(err) {
+    // AbortError: play() interrumpido por pause() o por otra canción; no es un error real
+    if (err?.name === "AbortError") return;
+    const message = getNativePlayerErrorMessage(err);
+    console.error("Fallo al reproducir:", err, nativePlayer.error);
+    userWantsPlayback = false;
+    releaseWakeLock();
+    document.getElementById("player-play-btn").textContent = "▶️";
+    document.getElementById("track-disc").style.animationPlayState = "paused";
+    document.getElementById("audio-source-status").textContent = `Error: ${message}`;
+    // Si la copia descargada está dañada, borrarla para que el próximo intento use la red
+    const url = PLAYLISTS[currentPlaylistKey]?.[currentTrackIndex]?.url;
+    if (nativePlayer.error && url && navigator.onLine) removeCachedAudio(url);
+    showToast(`⚠️ ${message}`);
+}
+
 // Crossfade: la pista actual se desvanece en un elemento secundario mientras
 // la siguiente entra en el reproductor principal.
 function startCrossfade(remaining) {
@@ -2344,18 +2441,25 @@ function startCrossfade(remaining) {
     userWantsPlayback = true;
 
     // 1. Mover la cola de la pista actual a un elemento secundario que se desvanece
-    //    (no aplicable a archivos locales: loadTrack revoca su URL blob:)
-    if (curSrc && !curSrc.startsWith("blob:")) {
-        const outgoing = crossfadePlayer || (crossfadePlayer = new Audio());
-        outgoing.src = curSrc;
-        const seekAndPlay = () => {
-            try { outgoing.currentTime = curTime; } catch (e) {}
+    if (curSrc) {
+        stopCrossfadeTail();
+        const outgoing = crossfadePlayer = new Audio();
+        const file = list[currentTrackIndex]?.fileObject;
+        if (file) outgoing._objectUrl = URL.createObjectURL(file); // loadTrack revoca la URL original
+        outgoing.src = outgoing._objectUrl || curSrc;
+        outgoing.volume = startVol;
+        outgoing.addEventListener("loadedmetadata", () => {
+            if (crossfadePlayer !== outgoing) return;
+            // Si el navegador no puede saltar al final, mejor sin cola que oír el principio
+            const { seekable } = outgoing;
+            if (!seekable.length || seekable.end(seekable.length - 1) < curTime) return;
+            outgoing.currentTime = curTime;
             outgoing.play()
-                .then(() => fadeVolume(outgoing, startVol, 0, fadeMs, () => { try { outgoing.pause(); } catch (e) {} }))
+                .then(() => fadeVolume(outgoing, startVol, 0, fadeMs, () => {
+                    if (crossfadePlayer === outgoing) stopCrossfadeTail();
+                }))
                 .catch(() => {});
-        };
-        if (outgoing.readyState >= 1) seekAndPlay();
-        else outgoing.addEventListener("loadedmetadata", seekAndPlay, { once: true });
+        }, { once: true });
     }
 
     // 2. La pista siguiente entra en el reproductor principal (loadTrack pone crossfadeArmed=false)
@@ -2369,7 +2473,7 @@ function startCrossfade(remaining) {
             fadeVolume(nativePlayer, 0, getTargetVolume(), fadeMs);
             updateActiveSongHighlight();
         })
-        .catch(() => {});
+        .catch(handlePlaybackError);
 }
 
 // Bajar/subir la música suavemente para hablar al público
@@ -2446,6 +2550,12 @@ function getNativePlayerErrorMessage(err) {
     const track = PLAYLISTS[currentPlaylistKey]?.[currentTrackIndex];
     const fileName = track?.fileObject?.name || track?.title || "esta pista";
     const browserError = nativePlayer.error;
+
+    if (browserError && !track?.fileObject) {
+        return navigator.onLine
+            ? `No se pudo cargar "${fileName}". Revisa la conexión o prueba otra canción.`
+            : `"${fileName}" no está descargada y no hay conexión.`;
+    }
     
     if (browserError) {
         switch (browserError.code) {
@@ -2470,6 +2580,17 @@ function getNativePlayerErrorMessage(err) {
 function loadTrack(playlistKey, index) {
     const list = PLAYLISTS[playlistKey];
     if (!list || !list[index]) return;
+
+    if (SPECIAL_PLAYLISTS.includes(playlistKey)) {
+        if (!SPECIAL_PLAYLISTS.includes(currentPlaylistKey) && currentTrackIndex !== -1) {
+            returnPoint = { key: currentPlaylistKey, index: currentTrackIndex };
+        }
+    } else {
+        returnPoint = null;
+    }
+
+    // Sin esto, Spotify seguía sonando por debajo de la canción nueva
+    if (isSpotifyPlaybackActive()) spotifyPlayer.pause();
     
     currentPlaylistKey = playlistKey;
     currentTrackIndex = index;
@@ -2479,7 +2600,7 @@ function loadTrack(playlistKey, index) {
     
     setNativePlayerSource(track);
     nativePlayer.load();
-    prefetchNextTrack();
+    updateMediaSession(track);
 
     // UI Updates
     document.getElementById("track-title").textContent = track.title;
@@ -2506,8 +2627,12 @@ async function playCurrentTrack() {
         return;
     }
     
-    if (currentTrackIndex === -1 && PLAYLISTS[currentPlaylistKey].length > 0) {
-        loadTrack(currentPlaylistKey, 0);
+    if (currentTrackIndex === -1) {
+        if (!PLAYLISTS[viewPlaylistKey].length) {
+            showToast("Esta lista todavía no tiene canciones");
+            return;
+        }
+        loadTrack(viewPlaylistKey, 0);
     }
 
     if (currentTrackIndex !== -1) {
@@ -2526,12 +2651,7 @@ async function playCurrentTrack() {
             document.getElementById("track-disc").style.animationPlayState = "running";
             updateActiveSongHighlight();
         } catch (err) {
-            // AbortError ocurre cuando play() es interrumpido por pause() — no es un error real
-            if (err.name === "AbortError") return;
-            const message = getNativePlayerErrorMessage(err);
-            console.error("Fallo al reproducir:", err, nativePlayer.error);
-            document.getElementById("audio-source-status").textContent = `Error: ${message}`;
-            alert(message);
+            handlePlaybackError(err);
         }
     }
 }
@@ -2545,6 +2665,7 @@ function pauseCurrentTrack() {
     }
 
     userWantsPlayback = false;
+    stopCrossfadeTail();
     // Fundido de salida suave antes de pausar
     fadeVolume(nativePlayer, nativePlayer.volume, 0, 350, () => nativePlayer.pause());
     releaseWakeLock();
@@ -2571,6 +2692,7 @@ function stopTrack() {
         return;
     }
     userWantsPlayback = false;
+    stopCrossfadeTail();
     // Fundido de salida suave antes de detener y reiniciar
     fadeVolume(nativePlayer, nativePlayer.volume, 0, 300, () => {
         nativePlayer.pause();
@@ -2584,9 +2706,27 @@ function stopTrack() {
     document.getElementById("audio-current-time").textContent = "0:00";
 }
 
+// Carga la canción que toca después de una especial (Tarta, Mundo Samadry)
+function loadAfterSpecial() {
+    const key = returnPoint?.key || viewPlaylistKey;
+    const list = PLAYLISTS[key] || [];
+    if (!list.length) return false;
+    loadTrack(key, returnPoint ? (returnPoint.index + 1) % list.length : 0);
+    return true;
+}
+
 function playNext() {
     if (isSpotifyPlaybackActive()) {
         spotifyPlayer.nextTrack();
+        return;
+    }
+    stopCrossfadeTail();
+    if (SPECIAL_PLAYLISTS.includes(currentPlaylistKey)) {
+        if (loadAfterSpecial()) playCurrentTrack();
+        return;
+    }
+    if (currentTrackIndex === -1) {
+        playCurrentTrack();
         return;
     }
     
@@ -2604,6 +2744,12 @@ function playNext() {
 function playPrev() {
     if (isSpotifyPlaybackActive()) {
         spotifyPlayer.previousTrack();
+        return;
+    }
+    stopCrossfadeTail();
+    if (SPECIAL_PLAYLISTS.includes(currentPlaylistKey) && returnPoint) {
+        loadTrack(returnPoint.key, returnPoint.index);
+        playCurrentTrack();
         return;
     }
     
@@ -2646,6 +2792,37 @@ nativePlayer.addEventListener("timeupdate", () => {
     }
 });
 
+// Con la canción ya fluida: guardarla (y la siguiente) para que no dependan de la red
+nativePlayer.addEventListener("canplaythrough", () => {
+    const list = PLAYLISTS[currentPlaylistKey] || [];
+    if (activePlaybackSource !== "native" || !userWantsPlayback || navigator.connection?.saveData) return;
+    const next = SPECIAL_PLAYLISTS.includes(currentPlaylistKey) ? null : list[(currentTrackIndex + 1) % list.length];
+    const urls = [list[currentTrackIndex], next].filter((t) => t?.url && !t.fileObject).map((t) => t.url);
+    if (urls.length) navigator.serviceWorker?.controller?.postMessage({ type: "CACHE_QUIET", urls });
+});
+
+nativePlayer.addEventListener("loadedmetadata", () => {
+    const track = PLAYLISTS[currentPlaylistKey]?.[currentTrackIndex];
+    if (track && isFinite(nativePlayer.duration)) track.duration = formatTime(nativePlayer.duration);
+});
+
+// Controles en la pantalla bloqueada, auriculares y teclas multimedia
+function updateMediaSession(track) {
+    if (!("mediaSession" in navigator) || !window.MediaMetadata) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: track.artist,
+        album: "Samadry Player",
+        artwork: [{ src: new URL("icon-512.png", location.href).href, sizes: "512x512", type: "image/png" }]
+    });
+}
+if ("mediaSession" in navigator) {
+    navigator.mediaSession.setActionHandler("play", () => playCurrentTrack());
+    navigator.mediaSession.setActionHandler("pause", () => pauseCurrentTrack());
+    navigator.mediaSession.setActionHandler("nexttrack", () => playNext());
+    navigator.mediaSession.setActionHandler("previoustrack", () => playPrev());
+}
+
 // Sincronizar el botón gigante de play/pausa del modo escenario con el audio real
 nativePlayer.addEventListener("play", () => {
     const b = document.getElementById("stage-play");
@@ -2661,6 +2838,13 @@ nativePlayer.addEventListener("ended", () => {
     if (isLooping) {
         nativePlayer.currentTime = 0;
         playCurrentTrack();
+    } else if (SPECIAL_PLAYLISTS.includes(currentPlaylistKey)) {
+        // La canción de la tarta suena una vez y espera al animador
+        userWantsPlayback = false;
+        releaseWakeLock();
+        document.getElementById("player-play-btn").textContent = "▶️";
+        document.getElementById("track-disc").style.animationPlayState = "paused";
+        if (loadAfterSpecial()) showToast("Pulsa ▶️ para seguir con el show");
     } else {
         playNext();
     }
@@ -2745,6 +2929,7 @@ const SHOW_STRUCTURES = {
 
 function setupShowTimers() {
     const durationSelect = document.getElementById("show-duration-select");
+    if (!durationSelect) return; // el temporizador no está en la interfaz actual
     totalShowDurationMinutes = parseInt(durationSelect.value);
     
     // Establecer etiqueta de tiempo total
@@ -2927,7 +3112,7 @@ function switchPlaylistTab(tabId) {
     activeTab.setAttribute("aria-selected", "true");
     
     const key = tabId.replace("tab-", "");
-    currentPlaylistKey = key;
+    viewPlaylistKey = key;
 
     // Salir de la vista de búsqueda/favoritos al elegir una pestaña
     viewMode = "tabs";
@@ -2958,13 +3143,15 @@ function switchPlaylistTab(tabId) {
 
 function getPlaylistLabel(key) {
     const labels = {
-        juegos: "Juegos Generica",
+        juegos: "Juegos",
         piratas: "Piratas",
         exploradores: "Exploradores",
         bluey: "Bluey",
         kpop: "Kpop",
         spiderman: "Spiderman",
-        locales: "Mis MP3"
+        locales: "Mis canciones",
+        tarta: "Especial",
+        mundo_samadry: "Especial"
     };
     
     return labels[key] || key;
@@ -3003,12 +3190,19 @@ function buildSongItem(song, key, index, showPlaylistLabel) {
         <span class="song-number">${String(index + 1).padStart(2, '0')}</span>
         <span class="song-play-icon">${playing ? '🔊' : '▶️'}</span>
         <div class="song-details">
-            <div class="song-title">${song.title}</div>
-            <span class="song-tag">${tagText}</span>
+            <div class="song-title">${escapeHtml(song.title)}</div>
+            <span class="song-tag">${escapeHtml(tagText)}</span>
+            ${isAvailableOffline(song) ? '<span class="song-offline" title="Funciona sin conexión">✓ Sin conexión</span>' : ''}
         </div>
-        <span class="song-duration">${song.duration || ''}</span>
+        <span class="song-duration">${/\d/.test(song.duration || "") ? song.duration : ""}</span>
         <button class="song-fav ${isFavorite(song) ? 'is-fav' : ''}" title="Marcar favorita">${isFavorite(song) ? '⭐' : '☆'}</button>
+        ${key === "locales" ? '<button class="song-remove" title="Quitar de este dispositivo" aria-label="Quitar canción">🗑️</button>' : ''}
     `;
+
+    item.querySelector(".song-remove")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (confirm(`¿Quitar "${song.title}" de este dispositivo?`)) removeLocalTrack(song);
+    });
 
     item.querySelector(".song-fav").addEventListener("click", (e) => {
         e.stopPropagation();
@@ -3033,12 +3227,11 @@ function buildSongItem(song, key, index, showPlaylistLabel) {
 }
 
 function searchAllSongs(q) {
-    const query = q.trim().toLowerCase();
+    const query = normalizeVoiceText(q);
     const res = [];
     Object.keys(PLAYLISTS).forEach((key) => {
-        if (key === "locales") return;
         PLAYLISTS[key].forEach((song, index) => {
-            const hay = `${song.title} ${song.artist} ${song.tag || ""}`.toLowerCase();
+            const hay = normalizeVoiceText(`${song.title} ${song.artist} ${song.tag || ""}`);
             if (hay.includes(query)) res.push({ song, key, index });
         });
     });
@@ -3048,7 +3241,6 @@ function searchAllSongs(q) {
 function getAllFavoriteSongs() {
     const res = [];
     Object.keys(PLAYLISTS).forEach((key) => {
-        if (key === "locales") return;
         PLAYLISTS[key].forEach((song, index) => {
             if (isFavorite(song)) res.push({ song, key, index });
         });
@@ -3068,7 +3260,7 @@ function renderResultsList(items, emptyMsg) {
 
 function refreshCurrentView() {
     if (viewMode === "search") {
-        renderResultsList(searchAllSongs(searchQuery), `Sin resultados para «${searchQuery}»`);
+        renderResultsList(searchAllSongs(searchQuery), `Sin resultados para «${escapeHtml(searchQuery)}»`);
     } else if (viewMode === "favorites") {
         renderResultsList(getAllFavoriteSongs(), "Aún no tienes favoritas.<br>Pulsa la ☆ junto a una canción para guardarla.");
     } else {
@@ -3089,14 +3281,14 @@ function renderSongsList() {
     const listEl = document.getElementById("playlist-content");
     listEl.innerHTML = "";
 
-    const songs = PLAYLISTS[currentPlaylistKey];
+    const songs = PLAYLISTS[viewPlaylistKey];
 
     if (!songs || songs.length === 0) {
-        if (currentPlaylistKey === "locales") {
+        if (viewPlaylistKey === "locales") {
             listEl.innerHTML = `
                 <div class="empty-state">
                     <p style="text-align: center; color: var(--text-secondary); padding: 30px 10px; font-size: 0.85rem;">
-                        No has cargado archivos aún.<br>Utiliza la zona de abajo para cargar tus MP3 locales de Mundo Samadry o hits de radio.
+                        Todavía no has añadido canciones.<br>Se guardan solo en este dispositivo y funcionan sin conexión.
                     </p>
                 </div>
             `;
@@ -3104,8 +3296,7 @@ function renderSongsList() {
             listEl.innerHTML = `
                 <div class="empty-state">
                     <p style="text-align: center; color: var(--text-secondary); padding: 30px 10px; font-size: 0.85rem;">
-                        La lista "${getPlaylistLabel(currentPlaylistKey)}" aun no tiene canciones.<br>
-                        Subelas al hosting y anadelas a playlists.json.
+                        La lista "${getPlaylistLabel(viewPlaylistKey)}" todavía no tiene canciones.
                     </p>
                 </div>
             `;
@@ -3114,7 +3305,7 @@ function renderSongsList() {
     }
 
     songs.forEach((song, idx) => {
-        listEl.appendChild(buildSongItem(song, currentPlaylistKey, idx, false));
+        listEl.appendChild(buildSongItem(song, viewPlaylistKey, idx, false));
     });
 }
 
@@ -3124,9 +3315,9 @@ function updateActiveSongHighlight() {
     // Buscar todos los elementos de canción y actualizar
     const items = document.querySelectorAll(".song-item");
     items.forEach((item, idx) => {
-        const songs = PLAYLISTS[currentPlaylistKey];
+        const songs = PLAYLISTS[viewPlaylistKey];
         const song = songs[idx];
-        if (song && currentTrackIndex === idx && currentPlaylistKey === song.playlistSource) {
+        if (song && currentTrackIndex === idx && currentPlaylistKey === viewPlaylistKey) {
             item.classList.add("active");
             item.querySelector(".song-play-icon").textContent = nativePlayer.paused ? '▶️' : '🔊';
         } else {
@@ -3147,7 +3338,14 @@ if (dropZone && localFileInput) {
     dropZone.addEventListener("click", () => localFileInput.click());
 
     localFileInput.addEventListener("change", (e) => {
-        handleLocalFiles(e.target.files);
+        handleLocalFiles([...e.target.files]);
+        e.target.value = ""; // permite volver a elegir el mismo archivo
+    });
+    dropZone.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        e.stopPropagation();
+        localFileInput.click();
     });
 
     // Drag & Drop
@@ -3164,54 +3362,85 @@ if (dropZone && localFileInput) {
         e.preventDefault();
         dropZone.classList.remove("dragover");
         if (e.dataTransfer.files.length > 0) {
-            handleLocalFiles(e.dataTransfer.files);
+            handleLocalFiles([...e.dataTransfer.files]);
         }
     });
 }
 
-function handleLocalFiles(files) {
-    const skippedFiles = [];
-    
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (isUsableAudioFile(file)) {
-            // Crear elemento de pista
-            const track = {
-                title: file.name.replace(/\.[^/.]+$/, ""), // Quitar extensión
-                artist: "Archivo Local",
-                duration: "Cargando...",
-                fileObject: file,
-                tag: "Mis MP3"
-            };
-            
-            // Obtener duración leyendo temporalmente con elemento Audio
-            const metadataUrl = URL.createObjectURL(file);
-            const tempAudio = new Audio(metadataUrl);
-            tempAudio.addEventListener("loadedmetadata", () => {
-                track.duration = formatTime(tempAudio.duration);
-                URL.revokeObjectURL(metadataUrl);
-                renderSongsList(); // Refrescar lista con la duración correcta
-            });
-            tempAudio.addEventListener("error", () => {
-                track.duration = "N/D";
-                URL.revokeObjectURL(metadataUrl);
-                renderSongsList();
-            });
-            
-            PLAYLISTS.locales.push(track);
-        } else {
-            skippedFiles.push(file.name);
+function createLocalTrack(file, id = null) {
+    const track = {
+        id,
+        title: file.name.replace(/\.[^/.]+$/, "").replace(/_+/g, " "),
+        artist: "Mis canciones",
+        duration: "",
+        fileObject: file,
+        tag: "En este dispositivo"
+    };
+    // Leer la duración con un elemento temporal
+    const url = URL.createObjectURL(file);
+    const probe = new Audio();
+    probe.preload = "metadata";
+    const finish = () => {
+        if (isFinite(probe.duration)) track.duration = formatTime(probe.duration);
+        URL.revokeObjectURL(url);
+        if (viewPlaylistKey === "locales") refreshCurrentView();
+    };
+    probe.addEventListener("loadedmetadata", finish, { once: true });
+    probe.addEventListener("error", finish, { once: true });
+    probe.src = url;
+    return track;
+}
+
+async function handleLocalFiles(files) {
+    const skipped = [];
+    let unsaved = 0;
+    let added = 0;
+
+    for (const file of files) {
+        if (!isUsableAudioFile(file)) {
+            skipped.push(file.name);
+            continue;
+        }
+        const repeated = PLAYLISTS.locales.some(({ fileObject: f }) => f.name === file.name && f.size === file.size);
+        if (repeated) continue;
+        const track = createLocalTrack(file);
+        PLAYLISTS.locales.push(track);
+        added++;
+        try {
+            track.id = await saveLocalTrack(file);
+        } catch (err) {
+            console.warn("No se pudo guardar la canción:", err);
+            unsaved++;
         }
     }
-    
-    // Cambiar a pestaña local si no estaba en ella
+
     switchPlaylistTab("tab-locales");
-    
-    if (skippedFiles.length > 0) {
-        alert(`Estos archivos no son compatibles con este navegador:\n\n${skippedFiles.join("\n")}\n\nPrueba con MP3, WAV, OGG o M4A/AAC.`);
+    navigator.storage?.persist?.().catch(() => {}); // pedir que el navegador no las borre
+
+    if (skipped.length) {
+        showToast(`⚠️ No compatibles: ${skipped.join(", ")}. Usa MP3, WAV o M4A.`);
+    } else if (unsaved) {
+        showToast(`⚠️ Sin espacio: ${unsaved} canción(es) se perderán al cerrar la app`);
+    } else if (added) {
+        showToast(`✅ ${added} canción(es) guardadas en este dispositivo`);
     }
-    
-    saveLocalsToIndexedDB(files); // Persistencia opcional
+}
+
+function removeLocalTrack(track) {
+    const index = PLAYLISTS.locales.indexOf(track);
+    if (index === -1) return;
+    if (currentPlaylistKey === "locales") {
+        if (index === currentTrackIndex) {
+            stopTrack();
+            currentTrackIndex = -1;
+        } else if (index < currentTrackIndex) {
+            currentTrackIndex--;
+        }
+    }
+    PLAYLISTS.locales.splice(index, 1);
+    if (track.id !== null) deleteLocalTrack(track.id);
+    refreshCurrentView();
+    renderStagePlaylists();
 }
 
 
@@ -3222,7 +3451,8 @@ const sfxResetBtn = document.getElementById("sfx-reset-all-btn");
 
 sfxFileInput.addEventListener("change", (e) => {
     const file = e.target.files[0];
-    if (file && file.type.startsWith("audio/")) {
+    e.target.value = "";
+    if (file && isUsableAudioFile(file)) {
         const sfxId = sfxSelectToBind.value;
         customSfxBlobs[sfxId] = file;
         
@@ -3255,14 +3485,17 @@ sfxResetBtn.addEventListener("click", () => {
 
 // --- INDEXEDDB FOR OFFLINE PERSISTENCE ---
 const DB_NAME = "SamadryPlayerDB";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
-function openDB(callback) {
+function openDB(callback, onError) {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = (e) => {
         const db = e.target.result;
         if (!db.objectStoreNames.contains("customSfx")) {
             db.createObjectStore("customSfx");
+        }
+        if (!db.objectStoreNames.contains("localTracks")) {
+            db.createObjectStore("localTracks", { autoIncrement: true });
         }
     };
     request.onsuccess = (e) => {
@@ -3270,6 +3503,7 @@ function openDB(callback) {
     };
     request.onerror = (err) => {
         console.error("IndexedDB error:", err);
+        onError?.(request.error);
     };
 }
 
@@ -3318,10 +3552,41 @@ function clearCustomSFXDB() {
     });
 }
 
-// Persistir archivos locales si se desea (opcional)
-function saveLocalsToIndexedDB(files) {
-    // Almacenamiento local temporal en RAM por pestaña. No persistimos listas pesadas de música
-    // para no llenar la cuota del navegador, pero se indica en el README.
+// Canciones del animador: se guardan enteras para que sigan ahí al reabrir la app
+function saveLocalTrack(file) {
+    return new Promise((resolve, reject) => {
+        openDB((db) => {
+            const tx = db.transaction("localTracks", "readwrite");
+            const request = tx.objectStore("localTracks").add(file);
+            tx.oncomplete = () => { db.close(); resolve(request.result); };
+            tx.onabort = () => { db.close(); reject(tx.error); };
+        }, reject);
+    });
+}
+
+function deleteLocalTrack(id) {
+    openDB((db) => {
+        const tx = db.transaction("localTracks", "readwrite");
+        tx.objectStore("localTracks").delete(id);
+        tx.oncomplete = () => db.close();
+    });
+}
+
+function loadLocalTracks() {
+    openDB((db) => {
+        const tx = db.transaction("localTracks", "readonly");
+        tx.objectStore("localTracks").openCursor().onsuccess = (e) => {
+            const cursor = e.target.result;
+            if (!cursor) return;
+            PLAYLISTS.locales.push(createLocalTrack(cursor.value, cursor.key));
+            cursor.continue();
+        };
+        tx.oncomplete = () => {
+            db.close();
+            if (viewPlaylistKey === "locales") refreshCurrentView();
+            renderStagePlaylists();
+        };
+    });
 }
 
 
@@ -3442,17 +3707,18 @@ function getAudioMimeFromFileName(fileName) {
 }
 
 function isUsableAudioFile(file) {
-    const mime = file.type || getAudioMimeFromFileName(file.name);
+    // Algunos móviles entregan el archivo sin tipo o con uno genérico: mirar también la extensión
+    const mime = file.type.startsWith("audio/") ? file.type : getAudioMimeFromFileName(file.name);
     if (!mime.startsWith("audio/")) return false;
     
-    return nativePlayer.canPlayType(mime) !== "";
+    return nativePlayer.canPlayType(mime) !== "" || nativePlayer.canPlayType(getAudioMimeFromFileName(file.name)) !== "";
 }
 
 
 // --- EVENT LISTENERS & HOTKEYS ---
 
 // Cambiar la duración del show en el selector
-document.getElementById("show-duration-select").addEventListener("change", () => {
+document.getElementById("show-duration-select")?.addEventListener("change", () => {
     setupShowTimers();
 });
 
@@ -3522,7 +3788,7 @@ document.getElementById("fullscreen-btn").addEventListener("click", () => {
 });
 
 // Pestañas de Playlist
-["juegos", "piratas", "exploradores", "bluey", "kpop", "spiderman"].forEach((key) => {
+["juegos", "piratas", "exploradores", "bluey", "kpop", "spiderman", "locales"].forEach((key) => {
     document.getElementById(`tab-${key}`).addEventListener("click", () => switchPlaylistTab(`tab-${key}`));
 });
 
@@ -3533,7 +3799,7 @@ document.getElementById("song-search")?.addEventListener("input", (e) => {
     if (favBtn) favBtn.classList.remove("active");
     if (searchQuery.trim()) {
         viewMode = "search";
-        renderResultsList(searchAllSongs(searchQuery), `Sin resultados para «${searchQuery}»`);
+        renderResultsList(searchAllSongs(searchQuery), `Sin resultados para «${escapeHtml(searchQuery)}»`);
     } else {
         viewMode = "tabs";
         renderSongsList();
@@ -3747,16 +4013,9 @@ if ("serviceWorker" in navigator) {
             btn.textContent = `${data.done}/${data.total}`;
         }
         if (data.type === "PRECACHE_DONE") {
-            if (btn) {
-                btn.textContent = "✅";
-                setTimeout(() => { btn.textContent = "⬇️"; }, 3000);
-            }
-            const failed = data.failed || 0;
-            showToast(failed
-                ? `Descarga terminada: ${data.total - failed} guardadas y ${failed} con error`
-                : `✅ ${data.total} pista(s) disponibles sin conexión`);
-            updateOfflineStatus();
+            finishOfflineDownload(data);
         }
+        if (data.type === "AUDIO_CACHED") refreshOfflineUrls();
     });
 }
 
@@ -3788,19 +4047,60 @@ document.addEventListener("visibilitychange", () => {
     }
 });
 
-// --- Precarga de la siguiente pista (transición sin huecos) ---
-function prefetchNextTrack() {
-    const playlist = PLAYLISTS[currentPlaylistKey];
-    if (!playlist || playlist.length < 2) return;
+// --- Canciones guardadas para usar sin conexión ---
+const AUDIO_CACHE_NAME = "samadry-audio"; // mismo nombre que en sw.js
+let offlineUrls = new Set();
 
-    let nextIndex = currentTrackIndex + 1;
-    if (nextIndex >= playlist.length) nextIndex = 0;
+function isAvailableOffline(song) {
+    return Boolean(song.fileObject) || offlineUrls.has(song.url);
+}
 
-    const track = playlist[nextIndex];
-    if (track && track.url && !track.fileObject) {
-        // Disparar fetch: el Service Worker lo guardará en caché de audio
-        fetch(track.url).catch(() => {});
+async function refreshOfflineUrls() {
+    if (!("caches" in window)) return;
+    try {
+        const cache = await caches.open(AUDIO_CACHE_NAME);
+        offlineUrls = new Set((await cache.keys()).map((request) => request.url));
+        refreshCurrentView();
+    } catch (e) { /* sin caché disponible */ }
+}
+
+async function removeCachedAudio(url) {
+    if (!("caches" in window)) return;
+    const cache = await caches.open(AUDIO_CACHE_NAME);
+    await cache.delete(url);
+    refreshOfflineUrls();
+}
+
+// El hosting no siempre deja ver si una descarga fue correcta: comprobar que es audio de verdad
+function isPlayable(url) {
+    return new Promise((resolve) => {
+        const probe = new Audio();
+        const finish = (ok) => { clearTimeout(timer); probe.removeAttribute("src"); resolve(ok); };
+        const timer = setTimeout(() => finish(false), 10000);
+        probe.preload = "metadata";
+        probe.addEventListener("loadedmetadata", () => finish(true), { once: true });
+        probe.addEventListener("error", () => finish(false), { once: true });
+        probe.src = url;
+    });
+}
+
+async function finishOfflineDownload({ urls, failed }) {
+    const broken = [...failed];
+    for (const url of urls.filter((u) => !failed.includes(u))) {
+        if (!await isPlayable(url)) {
+            broken.push(url);
+            await removeCachedAudio(url);
+        }
     }
+    const btn = document.getElementById("download-offline-btn");
+    if (btn) {
+        btn.textContent = broken.length ? "⚠️" : "✅";
+        setTimeout(() => { btn.textContent = "⬇️"; }, 3000);
+    }
+    showToast(broken.length
+        ? `⚠️ ${urls.length - broken.length} guardadas y ${broken.length} con error. Inténtalo otra vez.`
+        : `✅ ${urls.length} canción(es) listas sin conexión`);
+    refreshOfflineUrls();
 }
 
 // --- Descargar todas las canciones para uso sin conexión ---
@@ -3847,7 +4147,7 @@ function downloadForOffline() {
 }
 
 function downloadCurrentPlaylistForOffline() {
-    requestOfflineDownload(collectPlaylistAudioUrls(currentPlaylistKey), getPlaylistLabel(currentPlaylistKey));
+    requestOfflineDownload(collectPlaylistAudioUrls(viewPlaylistKey), getPlaylistLabel(viewPlaylistKey));
 }
 
 document.getElementById("download-offline-btn")?.addEventListener("click", downloadForOffline);
@@ -3974,14 +4274,15 @@ window.addEventListener("DOMContentLoaded", async () => {
     // Cargar sonidos personalizados de IndexedDB
     loadCustomSFXFromDB();
     
-    // Cargar sonidos profesionales del hosting (sfx-manifest.json)
-    await loadSFXManifest();
-
-    // Cargar listas del hosting si existe playlists.json
-    await loadHostedPlaylists();
-    
-    // Configurar listas por defecto o cargadas
+    // Mostrar ya las listas integradas; las del hosting llegan después sin bloquear la app
     renderSongsList();
+    loadLocalTracks();
+    refreshOfflineUrls();
+    loadSFXManifest();
+    loadHostedPlaylists().then(() => {
+        refreshCurrentView();
+        renderStagePlaylists();
+    });
     
     // Configurar temporizadores por defecto
     setupShowTimers();

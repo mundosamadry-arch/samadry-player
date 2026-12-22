@@ -1,10 +1,10 @@
 # 🎵 Cómo añadir canciones a las playlists
 
 Las canciones de cada lista (Piratas, Exploradores, Bluey, Kpop, Spiderman…)
-salen del archivo **`playlists.json`** que está en el hosting, junto a la app:
+salen del archivo **`playlists.json`** que está en el hosting, junto a la música:
 
 ```
-public_html/player/playlists.json
+public_html/player/samadry-audio/playlists.json
 ```
 
 La app lo lee **cada vez que se abre**, así que en cuanto lo edites y subas,
@@ -33,6 +33,9 @@ ejemplo `01-cancion-pirata.mp3`, `02-otra-cancion.mp3`. Así salen ordenadas.
 ---
 
 ## 2. Edita `playlists.json`
+
+Lo más fácil es el botón 🗂️ de la app: carga las canciones actuales, añades las
+nuevas y descargas el archivo ya hecho. Si prefieres hacerlo a mano:
 
 Abre `playlists.json` en el File Manager de Hostinger (clic derecho → Editar).
 Por cada canción, copia este bloque y cambia **solo 3 cosas**:

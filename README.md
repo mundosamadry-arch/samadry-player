@@ -43,6 +43,13 @@ Para poder reproducir música directamente desde tu cuenta Premium de Spotify de
 
 ---
 
+## 📁 Mis canciones y uso sin conexión
+
+* En la pestaña **Mis canciones**, pulsa **Añadir canciones** y elige archivos MP3, WAV o M4A. Se guardan solo en ese dispositivo.
+* Antes del evento, pulsa **⬇️** para descargar la música. Las canciones listas muestran **✓ Sin conexión**.
+
+---
+
 ## 🎤 Asistente de Voz con comandos directos
 
 Para activar el asistente de voz, haz clic en el icono del **Micrófono (🎙️)** en el encabezado y concede los permisos de micrófono al navegador. Cuando esté activo, el botón parpadeará en color rojo neón.
@@ -50,7 +57,7 @@ Para activar el asistente de voz, haz clic en el icono del **Micrófono (🎙️
 El botón **Comandos (📋)** abre el listado completo dentro de la app. Desde esa pantalla cada animador puede añadir frases alternativas para una función y eliminarlas después. Estas frases se guardan solo en el dispositivo donde se crean.
 
 ### 🎮 El Comando del Juego ("Preparados, Listos")
-Todos los comandos son directos. No hay que decir "Samadry" antes.
+Todos los comandos son directos. No hay que decir "Samadry" antes. Las órdenes de una palabra ("siguiente", "aplausos") deben decirse solas o en una frase muy corta, para que no salten mientras hablas al público.
 * **Di en voz alta**: *"¡Preparados, listos!"* o *"¡Preparados, listos, ya!"*
 
 También se puede iniciar directamente cualquier lista diciendo *"empieza piratas"*, *"empieza exploradores"*, *"empieza Bluey"*, *"empieza Kpop"* o *"empieza Spiderman"*.

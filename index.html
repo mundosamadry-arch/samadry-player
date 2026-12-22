@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Animación Show Player - Panel del Animador</title>
-    <meta name="description" content="Reproductor de sonido, temporizador y banco de sonidos interactivo para animadores de eventos infantiles musicales.">
+    <title>Samadry Player</title>
+    <meta name="description" content="Reproductor de música y banco de sonidos interactivo para animadores de eventos infantiles musicales.">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Samadry">
-    <link rel="apple-touch-icon" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon-180.png">
     <link rel="icon" type="image/svg+xml" href="icon.svg">
     <!-- Stylesheet -->
     <link rel="stylesheet" href="index.css">
@@ -40,16 +40,6 @@
             
             <div class="header-controls">
                 <div class="show-settings">
-                    <!-- Selector de Duración del Show -->
-                    <div class="control-group">
-                        <label for="show-duration-select">Duración</label>
-                        <select id="show-duration-select" class="custom-select">
-                            <option value="60">1 Hora (60 min)</option>
-                            <option value="90" selected>1.5 Horas (90 min)</option>
-                            <option value="120">2 Horas (120 min)</option>
-                        </select>
-                    </div>
-
                     <!-- Selector de Crossfade -->
                     <div class="control-group">
                         <label for="crossfade-select">Fundido</label>
@@ -152,16 +142,25 @@
                         <button id="fav-toggle-btn" title="Ver favoritas">⭐</button>
                     </div>
                     <div class="playlist-tabs" role="tablist">
-                        <button id="tab-juegos" class="tab-btn active" role="tab" aria-selected="true" aria-controls="playlist-juegos">🏃 Juegos Generica</button>
+                        <button id="tab-juegos" class="tab-btn active" role="tab" aria-selected="true" aria-controls="playlist-juegos">🏃 Juegos</button>
                         <button id="tab-piratas" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-piratas">🏴‍☠️ Piratas</button>
                         <button id="tab-exploradores" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-exploradores">🧭 Exploradores</button>
                         <button id="tab-bluey" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-bluey">💙 Bluey</button>
                         <button id="tab-kpop" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-kpop">🎤 Kpop</button>
                         <button id="tab-spiderman" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-spiderman">🕷️ Spiderman</button>
+                        <button id="tab-locales" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-locales">📁 Mis canciones</button>
                     </div>
 
                     <div id="playlist-content" class="playlist-content">
                         <!-- La lista de canciones se inyecta dinámicamente con JS según la pestaña activa -->
+                    </div>
+
+                    <div id="local-uploader-area" class="local-uploader-area hidden">
+                        <div id="drop-zone" class="upload-dropzone" role="button" tabindex="0">
+                            <strong>＋ Añadir canciones</strong>
+                            <span>MP3, WAV o M4A de este dispositivo</span>
+                        </div>
+                        <input type="file" id="local-file-input" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" multiple class="hidden-input">
                     </div>
                     
                 </div>
@@ -199,7 +198,7 @@
                 <canvas id="audio-visualizer"></canvas>
             </div>
             <div class="footer-status">
-                <span id="audio-source-status">Modo: Sintetizador Web Audio API Activo (Offline listo)</span>
+                <span id="audio-source-status">Cargando listas…</span>
                 <span>Desarrollado para Animaciones Musicales Infantiles</span>
             </div>
         </footer>
@@ -303,8 +302,6 @@
     <!-- AUDIO ELEMENT NATIVO (PARA ARCHIVOS Y STREAMING) -->
     <audio id="native-audio-player"></audio>
 
-    <!-- SPOTIFY WEB PLAYBACK SDK -->
-    <script src="https://sdk.scdn.co/spotify-player.js"></script>
     <!-- JS MAIN SCRIPT (la actualización la gestiona el Service Worker) -->
     <script src="app.js"></script>
 </body>

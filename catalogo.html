@@ -14,7 +14,7 @@
         <header class="catalog-header">
             <div>
                 <h1>Gestionar canciones</h1>
-                <p>Crea el catálogo que leerán todos los reproductores.</p>
+                <p>Una canción por línea: nombre del archivo y, si quieres, una barra | y el título.</p>
             </div>
             <a class="btn btn-secondary" href="index.html">Volver al reproductor</a>
         </header>
@@ -51,7 +51,7 @@
             section.innerHTML = `
                 <h2>${label}</h2>
                 <p>Carpeta: <strong>${folder}/</strong></p>
-                <textarea data-key="${key}" data-folder="${folder}" placeholder="Una canción por línea, por ejemplo:\n01-cancion.mp3\n02-otra-cancion.mp3"></textarea>`;
+                <textarea data-key="${key}" data-folder="${folder}" placeholder="Una canción por línea, por ejemplo:\n01-cancion.mp3 | Título de la canción\n02-otra-cancion.mp3"></textarea>`;
             container.appendChild(section);
         });
 
@@ -59,19 +59,64 @@
             return file.split("/").pop().replace(/\.[^.]+$/, "").replace(/^\d+[\s_-]*/, "").replace(/[_-]+/g, " ").trim();
         }
 
+        // Cada línea: archivo.mp3  o  archivo.mp3 | Título que se verá
+        const original = {}; // datos del catálogo actual, para no perder etiquetas ni artistas
+
         function buildCatalog() {
             const catalog = {};
             document.querySelectorAll("[data-key]").forEach((field) => {
                 catalog[field.dataset.key] = field.value.split("\n")
-                    .map((name) => name.trim())
-                    .filter(Boolean)
-                    .map((name) => ({
-                        title: cleanTitle(name),
-                        artist: "Mundo Samadry",
-                        file: `${field.dataset.folder}/${name}`
-                    }));
+                    .map((line) => line.split("|").map((part) => part.trim()))
+                    .filter(([name]) => name)
+                    .map(([name, title]) => {
+                        const file = name.includes("/") ? name : `${field.dataset.folder}/${name}`;
+                        return { artist: "Mundo Samadry", ...original[file], title: title || cleanTitle(name), file };
+                    });
             });
             return catalog;
+        }
+
+        // Empezar con las canciones que ya hay: si no, al descargar se borrarían
+        async function loadCurrentCatalog() {
+            const base = document.getElementById("catalog-base-url").value.replace(/\/?$/, "/");
+            const sources = [
+                () => fetch(`${base}playlists.json?v=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()),
+                async () => JSON.parse(localStorage.getItem("samadry_saved_catalog")) || Promise.reject(),
+                () => fetch("playlists.json", { cache: "no-store" }).then((r) => r.json())
+            ];
+            for (const [index, source] of sources.entries()) {
+                try {
+                    const catalog = await source();
+                    document.querySelectorAll("[data-key]").forEach((field) => {
+                        if (field.value.trim()) return; // ya se ha empezado a escribir
+                        field.value = (catalog[field.dataset.key] || []).map((track) => {
+                            const file = track.file || track.url;
+                            original[file] = track;
+                            const prefix = `${field.dataset.folder}/`;
+                            return `${file.startsWith(prefix) ? file.slice(prefix.length) : file} | ${track.title || ""}`;
+                        }).join("\n");
+                    });
+                    result.textContent = index === 0
+                        ? "Estas son las canciones publicadas ahora mismo. Añade las nuevas debajo."
+                        : "No se ha podido leer el catálogo del hosting; se muestra una copia que puede estar anticuada. Revísala antes de sustituir el archivo.";
+                    return;
+                } catch (error) { /* probar la siguiente fuente */ }
+            }
+            result.textContent = "No se ha podido leer el catálogo actual. Si descargas uno nuevo, incluye también las canciones que ya había.";
+        }
+        loadCurrentCatalog();
+
+        // Con un reproductor de audio se comprueba que el archivo existe y suena, sin permisos especiales
+        function isPlayable(url) {
+            return new Promise((resolve) => {
+                const probe = new Audio();
+                const timer = setTimeout(() => finish(false), 10000);
+                function finish(ok) { clearTimeout(timer); probe.removeAttribute("src"); resolve(ok); }
+                probe.preload = "metadata";
+                probe.onloadedmetadata = () => finish(true);
+                probe.onerror = () => finish(false);
+                probe.src = url;
+            });
         }
 
         document.getElementById("download-catalog").addEventListener("click", () => {
@@ -81,7 +126,7 @@
             link.download = "playlists.json";
             link.click();
             URL.revokeObjectURL(link.href);
-            result.textContent = "Catálogo creado. Súbelo a la carpeta samadry-audio sustituyendo el anterior.";
+            result.textContent = "Catálogo creado. Súbelo a player/samadry-audio sustituyendo el anterior.";
         });
 
         document.getElementById("validate-catalog").addEventListener("click", async () => {
@@ -92,16 +137,13 @@
                 return;
             }
             result.textContent = `Comprobando ${tracks.length} enlaces...`;
-            let failed = 0;
+            const failed = [];
             for (const track of tracks) {
-                try {
-                    const response = await fetch(new URL(track.file, base), { method: "HEAD", cache: "no-store" });
-                    if (!response.ok) failed++;
-                } catch (error) {
-                    failed++;
-                }
+                if (!await isPlayable(new URL(track.file, base).href)) failed.push(track.file);
             }
-            result.textContent = failed ? `${failed} enlace(s) no responden. Revisa nombres y carpetas.` : "Todos los enlaces responden correctamente.";
+            result.textContent = failed.length
+                ? `No funcionan ${failed.length}: ${failed.join(", ")}. Revisa el nombre y la carpeta.`
+                : `Las ${tracks.length} canciones funcionan correctamente.`;
         });
     </script>
 </body>

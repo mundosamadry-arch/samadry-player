@@ -1,7 +1,7 @@
 {
   "name": "Samadry Player",
   "short_name": "Samadry",
-  "description": "Reproductor de musica y banco de sonidos para animadores de eventos infantiles.",
+  "description": "Reproductor de música y banco de sonidos para animadores de eventos infantiles.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,6 +11,8 @@
   "lang": "es",
   "categories": ["entertainment", "music"],
   "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
     {
       "src": "icon.svg",
       "sizes": "any",

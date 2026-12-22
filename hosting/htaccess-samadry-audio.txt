@@ -1,0 +1,6 @@
+# Subir a public_html/player/samadry-audio/ con el nombre .htaccess
+# Permite que Samadry Player lea las listas y guarde la música para usarla sin conexión.
+<IfModule mod_headers.c>
+  Header set Access-Control-Allow-Origin "https://mundosamadry-arch.github.io"
+  Header append Vary "Origin"
+</IfModule>

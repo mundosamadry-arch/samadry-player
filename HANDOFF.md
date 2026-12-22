@@ -1,19 +1,35 @@
 # Samadry Player - Estado del proyecto y traspaso
 
-Ultima actualizacion: 2026-07-13
+Ultima actualizacion: 2026-12-22
 
 ## Estado actual resumido
 
-- GitHub Pages ya funciona en `https://mundosamadry-arch.github.io/`.
-- La musica compartida se sirve desde `https://animacionesinfantilesmusicales.com/player/samadry-audio/`.
-- Hay seis listas de hosting: Juegos, Piratas, Exploradores, Bluey, Kpop y Spiderman.
-- `catalogo.html` permite generar `playlists.json` sin escribir JSON manualmente.
-- El Modo Escenario permite elegir lista, reproducir, bajar volumen, activar voz, descargar una lista offline y lanzar efectos.
-- La voz procesa solo frases terminadas y evita ordenes duplicadas. Todos los comandos son directos; decir "Samadry" es opcional.
-- La app incluye un listado visible de comandos de voz. El animador puede añadir frases alternativas y eliminarlas; se guardan en `localStorage` con la clave `samadry_voice_commands`.
-- Hay comandos directos para iniciar cualquiera de las seis listas del hosting.
-- La interfaz usa el sistema visual claro de Samadry: superficies blancas, texto azul tinta y acentos violeta, turquesa, rosa y amarillo. El Modo Escenario conserva fondo oscuro de alto contraste.
-- Spotify sigue siendo opcional y requiere una cuenta Premium por animador.
+- Web publicada: `https://mundosamadry-arch.github.io/` (repo `mundosamadry-arch.github.io`). El repo `samadry-player` tambien publica solo, desde `main`, en `https://mundosamadry-arch.github.io/samadry-player/`. **Un push a `main` de cualquiera de los dos es una publicacion: pedir OK a Samuel.**
+- Al publicar en el repo raiz hay que copiar: `index.html`, `index.css`, `app.js`, `sw.js`, `catalogo.html`, `manifest.json`, `playlists.json`, `icon.svg` e `icon-*.png`.
+- La musica esta en `https://animacionesinfantilesmusicales.com/player/samadry-audio/`. Solo la lista Juegos (4 canciones) y las especiales (Tarta y Mundo Samadry) tienen musica; las otras cinco listas estan vacias.
+- Spotify es opcional, requiere Premium y sigue sin probarse con una cuenta real.
+
+## Revision del 2026-12-22 (en local; mirar `git status` para saber si esta publicada)
+
+Fallos encontrados y arreglados:
+
+1. **Listas del hosting bloqueadas.** El hosting no envia permisos CORS, asi que la web nunca podia leer `playlists.json` y siempre usaba las listas del codigo. Ahora prueba, por orden: hosting, ultima copia buena del dispositivo, `playlists.json` publicado con la app, listas del codigo.
+2. **"Descargar para offline" no guardaba nada** por el mismo motivo. `sw.js` guarda ahora copias opacas, atiende peticiones parciales (206) y no borra la musica al actualizar la app. Las canciones guardadas muestran "Sin conexion".
+3. **Mirar otra lista mientras sonaba musica cambiaba la lista que sonaba**, y podia dejar el show en silencio. `currentPlaylistKey` (suena) y `viewPlaylistKey` (se mira) estan separadas.
+4. **La cancion de la tarta se repetia sin fin.** Ahora suena una vez y deja preparada la siguiente de la lista anterior.
+5. **No habia donde cargar canciones propias**: el codigo existia, pero no la pantalla. Nueva pestana "Mis canciones", guardada en IndexedDB.
+6. **Los avisos emergentes salian vacios** (`showToast` no ponia el texto).
+7. **Voz:** "deprisa" lanzaba risas y "el siguiente juego..." cambiaba de cancion. Ahora exige palabras completas, y las ordenes de una sola palabra solo valen en frases de hasta 4 palabras.
+8. **Catalogo:** empezaba vacio y al descargar borraba las canciones existentes; la comprobacion de enlaces fallaba siempre.
+9. Otros: Spotify ya no suena a la vez que una cancion propia y su SDK solo se carga si se usa; los errores no abren ventanas que bloqueen; controles en pantalla bloqueada; icono PNG para iPhone. Se quito el selector "Duracion", que no hacia nada.
+
+Probado en Chrome de escritorio con red y sin red, y con pantalla de tamano movil. **Sin probar:** iPhone/iPad, Android real, microfono real y Spotify.
+
+Pendiente:
+
+- **Activar CORS en el hosting** (con OK de Samuel): subir `hosting/htaccess-samadry-audio.txt` como `public_html/player/samadry-audio/.htaccess`; si ya existe uno, anadir las lineas. Hasta entonces, las canciones nuevas solo aparecen si se actualiza tambien `playlists.json` en este repo y se publica. En iPhone, el modo sin conexion probablemente lo necesita.
+- Rellenar las cinco listas vacias.
+- `scripts/backup-audio.py` (copia de la musica en Drive, 8/11) no es de esta revision y sigue sin anadir a git.
 
 Este documento resume que se ha hecho, donde esta cada cosa y que problemas quedan abiertos para que otro programador pueda continuar el proyecto.
 
@@ -179,7 +195,7 @@ http://127.0.0.1:8080/
 - Probar con una cuenta Spotify Premium real.
 - Confirmar que el SDK Web Playback carga correctamente.
 
-## Problemas abiertos
+## Historial de julio de 2026 (problemas A y B ya resueltos o sustituidos por lo de arriba)
 
 ### Problema A: GitHub Pages (resuelto)
 

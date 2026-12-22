@@ -2455,3 +2455,24 @@ body {
     .player-btn { width: 38px; height: 38px; }
     .play-main-btn, .play-main-btn:hover { width: 46px; height: 46px; }
 }
+
+/* --- MIS CANCIONES Y ESTADO SIN CONEXIÓN --- */
+.local-uploader-area { padding: 12px; background: #fff; border-top: 1px solid #e2e8f1; }
+.upload-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-height: 64px;
+    padding: 14px;
+    border: 2px dashed #b9aeea;
+    border-radius: 8px;
+    background: #f7f5ff;
+    color: #5946ac;
+    text-align: center;
+    cursor: pointer;
+}
+.upload-dropzone:hover, .upload-dropzone:focus-visible, .upload-dropzone.dragover { background: #ede9ff; border-color: #6d55d9; }
+.upload-dropzone span { color: #5c687d; font-size: .8rem; }
+.song-offline { margin-left: 6px; color: #23804f; font-size: .7rem; font-weight: 700; white-space: nowrap; }
+.song-remove { flex: none; padding: 4px 6px; border: 0; background: none; font-size: 1rem; line-height: 1; cursor: pointer; }
