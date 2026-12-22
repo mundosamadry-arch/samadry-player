@@ -2226,7 +2226,7 @@ function normalizeHostedTrack(rawTrack, playlistKey) {
 // Carga sfx-manifest.json del hosting → sonidos profesionales para todos los animadores
 // Formato del JSON: { "soundId": "https://.../sfx/nombre.mp3", ... }
 async function loadSFXManifest() {
-    // Efectos publicados con la app (sfx/manifest.json); los del hosting, si hay, mandan
+    // Efectos publicados con la app (sfx/manifest.json)
     try {
         const own = await fetchJson("sfx/manifest.json");
         Object.entries(own).forEach(([id, file]) => { hostedSfxUrls[id] = new URL(`sfx/${file}`, location.href).href; });
@@ -2236,12 +2236,15 @@ async function loadSFXManifest() {
     const manifestUrl = `${AUDIO_LIBRARY_BASE_URL}sfx/sfx-manifest.json`;
     try {
         const data = await fetchJson(`${manifestUrl}?v=${Date.now()}`);
-        hostedSfxUrls = { ...hostedSfxUrls, ...data };
-        const count = Object.keys(data).length;
+        // Los de la app mandan; de los del hosting, solo los que existen de verdad
+        const entries = Object.entries(data).filter(([id]) => !hostedSfxUrls[id]);
+        const works = await Promise.all(entries.map(([, url]) => isPlayable(url)));
+        entries.forEach(([id, url], i) => { if (works[i]) hostedSfxUrls[id] = url; });
+        const count = Object.keys(hostedSfxUrls).length;
         if (count > 0) {
             console.log(`SFX manifest cargado: ${count} sonido(s) profesionale(s) disponible(s).`);
             // Marcar visualmente los pads que tienen sonido real del hosting
-            Object.keys(data).forEach(soundId => {
+            Object.keys(hostedSfxUrls).forEach(soundId => {
                 const pad = document.querySelector(`.sound-pad[data-sound="${soundId}"]`);
                 if (pad) {
                     pad.title = "✅ Sonido profesional del hosting";
@@ -2782,6 +2785,10 @@ async function playCurrentTrack() {
             if (nativePlayer._fadeTimer) { clearInterval(nativePlayer._fadeTimer); nativePlayer._fadeTimer = null; }
             nativePlayer.volume = 0;
             await nativePlayer.play();
+            if (!userWantsPlayback) { // se pulsó pausa mientras cargaba
+                nativePlayer.pause();
+                return;
+            }
             initAudioContext();
             connectNativePlayerToVisualizerIfSafe();
             requestWakeLock();
@@ -2929,6 +2936,23 @@ nativePlayer.addEventListener("timeupdate", () => {
             }
         }
     }
+});
+
+// Si una canción que ya sonaba se corta (red, copia dañada), seguir desde el mismo punto.
+// Solo un intento cada 10 s; si vuelve a fallar, se avisa.
+let lastRecoveryAt = 0;
+nativePlayer.addEventListener("error", async () => {
+    const track = PLAYLISTS[currentPlaylistKey]?.[currentTrackIndex];
+    const position = nativePlayer.currentTime;
+    if (!track || !position || !userWantsPlayback || activePlaybackSource !== "native") return;
+    if (Date.now() - lastRecoveryAt < 10000) {
+        handlePlaybackError(nativePlayer.error);
+        return;
+    }
+    lastRecoveryAt = Date.now();
+    setNativePlayerSource(track);
+    nativePlayer.addEventListener("loadedmetadata", () => { nativePlayer.currentTime = position; }, { once: true });
+    playCurrentTrack();
 });
 
 // Con la canción ya fluida: guardarla (y la siguiente) para que no dependan de la red

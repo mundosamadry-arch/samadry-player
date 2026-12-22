@@ -6,7 +6,7 @@
 // Sube este número cuando cambies el contenido del propio SW para forzar
 // la limpieza de cachés antiguas. El contenido de la app (app.js, index.html)
 // se actualiza solo gracias a la estrategia network-first.
-const CACHE_VERSION = "samadry-v7";
+const CACHE_VERSION = "samadry-v8";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 // Sin versión a propósito: actualizar la app no debe borrar la música descargada.
 const AUDIO_CACHE = "samadry-audio";
@@ -105,10 +105,24 @@ async function partialResponse(req, res) {
     });
 }
 
-async function audioResponse(req) {
+// Chrome corta la canción si una parte llega de la red y otra de la copia guardada.
+// Las que empiezan por la red (se guardan mientras suenan) siguen por la red.
+const startedFromNetwork = new Set();
+
+async function audioResponse(event) {
+    const req = event.request;
+    const playback = `${event.clientId} ${req.url}`;
+    const range = req.headers.get("range");
     const cache = await caches.open(AUDIO_CACHE);
     const hit = await cache.match(req.url.replace(/\?cors=1$/, ""));
-    if (!hit) return fetch(req);
+    if (!hit) {
+        if (range) startedFromNetwork.add(playback);
+        return fetch(req);
+    }
+    if (range && startedFromNetwork.has(playback)) {
+        if (!/^bytes=0-/.test(range)) return fetch(req).catch(() => (hit.type === "opaque" ? hit : partialResponse(req, hit)));
+        startedFromNetwork.delete(playback); // empieza de nuevo: ya puede usar la copia
+    }
     if (hit.type !== "opaque") return partialResponse(req, hit);
     if (req.mode === "cors") return fetch(req); // una copia opaca no sirve para Web Audio
     // Copia opaca: no permite saltar dentro de la canción, así que con red es mejor la red
@@ -154,7 +168,7 @@ self.addEventListener("fetch", (event) => {
 
     const url = new URL(req.url);
     if (isAudioRequest(url.pathname)) {
-        event.respondWith(audioResponse(req));
+        event.respondWith(audioResponse(event));
     } else if (url.origin === self.location.origin || /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
         event.respondWith(shellResponse(event));
     }
