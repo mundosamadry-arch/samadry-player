@@ -72,7 +72,7 @@ function downloadAudio(url) {
             if (existing && existing.type !== "opaque") return;
             let res;
             try {
-                res = await fetch(url);
+                res = await fetch(`${url}?cors=1`); // ver corsAudioUrl en app.js
             } catch (err) {
                 if (existing) return;
                 res = await fetch(url, { mode: "no-cors" });
@@ -107,7 +107,7 @@ async function partialResponse(req, res) {
 
 async function audioResponse(req) {
     const cache = await caches.open(AUDIO_CACHE);
-    const hit = await cache.match(req.url);
+    const hit = await cache.match(req.url.replace(/\?cors=1$/, ""));
     if (!hit) return fetch(req);
     if (hit.type !== "opaque") return partialResponse(req, hit);
     if (req.mode === "cors") return fetch(req); // una copia opaca no sirve para Web Audio

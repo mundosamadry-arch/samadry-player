@@ -9,7 +9,7 @@ Ultima actualizacion: 2026-12-22
 - La musica esta en `https://animacionesinfantilesmusicales.com/player/samadry-audio/`. Solo la lista Juegos (4 canciones) y las especiales (Tarta y Mundo Samadry) tienen musica; las otras cinco listas estan vacias.
 - Spotify es opcional, requiere Premium y sigue sin probarse con una cuenta real.
 
-## Version "fiestas" del 2026-12-22 (en git local; SIN PUBLICAR, falta el OK de Samuel)
+## Version "fiestas" del 2026-12-22 (publicada ese dia en las dos direcciones, con OK de Samuel)
 
 Codigo nuevo en `show.js` (se carga despues de `app.js` y usa sus variables). Sustituye al temporizador antiguo.
 
@@ -18,7 +18,7 @@ Codigo nuevo en `show.js` (se carga despues de `app.js` y usa sus variables). Su
 - **"Listo para el show":** canciones, descargas, volumen, bateria y prueba de altavoz.
 - **Escenario:** siguiente cancion y tiempo restante, estatuas (corte sin fundido), parada sorpresa (8-25 s) y bloqueo de pantalla (mantener pulsado 1,2 s).
 - **Voz:** dos modos (`samadry_voice_mode`): "button" (una orden por pulsacion, por defecto) y "always". Se elige en la ventana de comandos de voz.
-- **iPhone/iPad:** no dejan cambiar `audio.volume`. Sin CORS en el hosting, "bajar musica" pausa y sigue, y no hay fundido. Con CORS, la app lo detecta sola y pasa la musica por Web Audio, con volumen y fundidos.
+- **iPhone/iPad:** no dejan cambiar `audio.volume`. Sin CORS en el hosting, "bajar musica" pausa y sigue, y no hay fundido. Con CORS (activo desde el 2026-12-22), la app lo detecta sola y pasa la musica por Web Audio, con volumen y fundidos. Las canciones se piden con `?cors=1` porque la CDN de Hostinger guarda copias antiguas sin el permiso (`corsAudioUrl` en `app.js`, `downloadAudio` en `sw.js`).
 - **Efectos grabados:** `sfx/manifest.json` = `{"id_del_sonido": "archivo.mp3"}`. Vacio de momento: suenan los sintetizados. El primer lote se genero en ElevenLabs, flow `YQ0o6qo0MmtAJ1IrS4Np` (unos 20 sonidos; falta el resto), pero no se pudo descargar: el conector rechazaba los parametros de tipo lista en esa sesion y el navegador integrado no tenia la sesion iniciada.
 
 Probado en Chrome de escritorio a tamano movil, con el iPhone y la voz **simulados**. Sin probar: iPhone, Android y microfono reales.
@@ -41,7 +41,7 @@ Probado en Chrome de escritorio con red y sin red, y con pantalla de tamano movi
 
 Pendiente:
 
-- **Activar CORS en el hosting** (con OK de Samuel): subir `hosting/htaccess-samadry-audio.txt` como `public_html/player/samadry-audio/.htaccess`; si ya existe uno, anadir las lineas. Hasta entonces, las canciones nuevas solo aparecen si se actualiza tambien `playlists.json` en este repo y se publica. En iPhone, el modo sin conexion probablemente lo necesita.
+- CORS del hosting: **hecho** por Samuel el 2026-12-22 (`.htaccess` en `samadry-audio`). Las canciones nuevas aparecen solas al actualizar `playlists.json` en el hosting.
 - Rellenar las cinco listas vacias.
 - `scripts/backup-audio.py` (copia de la musica en Drive, 8/11) no es de esta revision y sigue sin anadir a git.
 

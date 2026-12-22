@@ -2294,7 +2294,7 @@ async function loadHostedPlaylists() {
         const manifest = await fetchJson(`${HOSTED_PLAYLIST_MANIFEST_URL}?v=${Date.now()}`);
         applyCatalog(manifest);
         localStorage.setItem(SAVED_CATALOG_KEY, JSON.stringify(manifest));
-        localStorage.setItem(HOSTING_CORS_KEY, "1");
+        checkHostingAudioAccess();
         status.textContent = "Listas actualizadas";
         return;
     } catch (err) {
@@ -2443,6 +2443,24 @@ const nativeVolumeWorks = (() => {
 const HOSTING_CORS_KEY = "samadry_hosting_cors";
 let gainRouted = false;
 
+// La CDN del hosting guarda copias antiguas de los MP3 sin el permiso CORS.
+// Con "?cors=1" es otra dirección para ella y llega con permiso. sw.js usa la misma.
+function corsAudioUrl(url) {
+    return `${url}?cors=1`;
+}
+
+// Que la lista tenga permiso no asegura que lo tengan los MP3: comprobar uno de verdad
+async function checkHostingAudioAccess() {
+    const track = Object.values(PLAYLISTS).flat().find((t) => t.url?.startsWith(AUDIO_LIBRARY_BASE_URL));
+    if (!track) return;
+    try {
+        const res = await fetch(corsAudioUrl(track.url), { method: "HEAD", cache: "no-store" });
+        if (res.ok) localStorage.setItem(HOSTING_CORS_KEY, "1");
+    } catch (err) {
+        if (navigator.onLine) localStorage.removeItem(HOSTING_CORS_KEY);
+    }
+}
+
 function canSetVolume() {
     return nativeVolumeWorks || gainRouted;
 }
@@ -2465,6 +2483,7 @@ function ensureVolumeControl() {
         if (navigator.audioSession) navigator.audioSession.type = "playback"; // sonar aunque esté en silencio
         routeThroughGain(nativePlayer);
         gainRouted = true;
+        refreshOfflineUrls();
         document.body.classList.remove("no-volume-control");
     } catch (err) {
         console.warn("No se pudo activar el control de volumen:", err);
@@ -2628,7 +2647,7 @@ function setNativePlayerSource(track) {
     } else {
         if (gainRouted) nativePlayer.crossOrigin = "anonymous";
         else nativePlayer.removeAttribute("crossorigin");
-        nativePlayer.src = track.url;
+        nativePlayer.src = gainRouted ? corsAudioUrl(track.url) : track.url;
     }
 }
 
@@ -3963,6 +3982,8 @@ function releaseWakeLock() {
 
 // Re-adquirir el bloqueo al volver a la app si seguía reproduciéndose
 document.addEventListener("visibilitychange", () => {
+    // En iPhone, una llamada deja el audio interrumpido
+    if (document.visibilityState === "visible" && gainRouted && audioCtx.state !== "running") audioCtx.resume().catch(() => {});
     if (document.visibilityState === "visible" && !nativePlayer.paused) {
         requestWakeLock();
     }
@@ -3980,7 +4001,12 @@ async function refreshOfflineUrls() {
     if (!("caches" in window)) return;
     try {
         const cache = await caches.open(AUDIO_CACHE_NAME);
-        offlineUrls = new Set((await cache.keys()).map((request) => request.url));
+        let saved = await cache.keys();
+        if (gainRouted) { // Web Audio no puede usar copias opacas: hay que volver a descargarlas
+            const copies = await Promise.all(saved.map((request) => cache.match(request)));
+            saved = saved.filter((_, i) => copies[i]?.type !== "opaque");
+        }
+        offlineUrls = new Set(saved.map((request) => request.url));
         refreshCurrentView();
     } catch (e) { /* sin caché disponible */ }
 }
