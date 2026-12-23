@@ -24,7 +24,7 @@ Ultima actualizacion: 2026-12-23
 - Para cambiar un sonido, usar un **nombre de archivo nuevo** y apuntarlo en el manifest: los moviles guardan copia y con el mismo nombre seguirian oyendo el antiguo.
 - Probado en Chrome de escritorio con red y sin red. Sin escuchar en un altavoz real ni en un movil.
 
-## Rediseño visual (2026-12-23, pendiente de publicar con OK de Samuel)
+## Rediseño visual (publicado el 2026-12-23 en las dos direcciones, con OK de Samuel)
 
 - `look.css` (nuevo) se carga despues de `index.css` y manda. Al principio estan los colores de cada tematica (`body[data-theme]`); los iconos son mascaras SVG al final (`data-icon`).
 - `show.js`: `applyLook` cambia el color segun la lista o la tematica de la fiesta; `burstFromPad` lanza emojis al pulsar un efecto (no si el movil pide menos movimiento).
