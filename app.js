@@ -164,6 +164,8 @@ const STAGE_PLAYLISTS = [
 function initAudioContext() {
     if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // iPhone: que los efectos suenen aunque el botón lateral esté en silencio
+        try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* no disponible */ }
         analyserNode = audioCtx.createAnalyser();
         analyserNode.fftSize = 128;
         analyserNode.connect(audioCtx.destination);
@@ -1166,11 +1168,78 @@ function triggerSFX(soundId) {
     if (fn) fn();
 }
 
+// Efectos grabados: se igualan de volumen y suenan por Web Audio, con respuesta inmediata
+const SFX_TARGET_DB = -11;   // fuerza a la que se igualan (los originales rondan -20)
+const SFX_MAX_GAIN = 4;
+const sfxFiles = new Map();   // url -> Promise<ArrayBuffer>
+const sfxBuffers = new Map(); // url -> { buffer, gain }
+let sfxOutput = null;
+
+function fetchSfxFile(url) {
+    if (!sfxFiles.has(url)) {
+        const file = fetch(url).then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.arrayBuffer();
+        });
+        file.catch(() => sfxFiles.delete(url)); // se podrá reintentar
+        sfxFiles.set(url, file);
+    }
+    return sfxFiles.get(url);
+}
+
+// Ganancia según la parte más fuerte del sonido (ignora silencios y colas)
+function sfxGain(buffer) {
+    const data = buffer.getChannelData(0);
+    const size = Math.max(1, Math.round(buffer.sampleRate / 50));
+    const powers = [];
+    for (let i = 0; i + size <= data.length; i += size) {
+        let sum = 0;
+        for (let j = i; j < i + size; j++) sum += data[j] * data[j];
+        powers.push(sum / size);
+    }
+    const loud = powers.sort((a, b) => b - a).slice(0, Math.max(1, Math.round(powers.length * 0.3)));
+    const rms = Math.sqrt(loud.reduce((a, b) => a + b, 0) / loud.length) || 1;
+    return Math.min(SFX_MAX_GAIN, Math.pow(10, SFX_TARGET_DB / 20) / rms);
+}
+
+async function loadSfxBuffer(url) {
+    if (!sfxBuffers.has(url)) {
+        const file = await fetchSfxFile(url);
+        const buffer = await audioCtx.decodeAudioData(file.slice(0));
+        sfxBuffers.set(url, { buffer, gain: sfxGain(buffer) });
+    }
+    return sfxBuffers.get(url);
+}
+
+function getSfxOutput() {
+    if (!sfxOutput) {
+        // Limitador: los golpes fuertes no distorsionan
+        sfxOutput = audioCtx.createDynamicsCompressor();
+        sfxOutput.threshold.value = -6;
+        sfxOutput.knee.value = 3;
+        sfxOutput.ratio.value = 20;
+        sfxOutput.attack.value = 0.001;
+        sfxOutput.release.value = 0.12;
+        sfxOutput.connect(analyserNode);
+    }
+    return sfxOutput;
+}
+
 function playHostedSFXUrl(url, soundId) {
     initAudioContext();
-    const audio = new Audio(url);
-    audio.volume = parseFloat(document.getElementById("master-volume-slider").value);
-    audio.play().catch(() => SYNTH_FUNCTIONS[soundId]?.()); // si falla, el sonido sintetizado
+    const tooSlow = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500));
+    Promise.race([loadSfxBuffer(url), tooSlow]).then(({ buffer, gain }) => {
+        const source = audioCtx.createBufferSource();
+        const level = audioCtx.createGain();
+        const volume = gain * parseFloat(document.getElementById("master-volume-slider").value);
+        const end = audioCtx.currentTime + buffer.duration;
+        source.buffer = buffer;
+        level.gain.setValueAtTime(volume, audioCtx.currentTime);
+        level.gain.setValueAtTime(volume, Math.max(audioCtx.currentTime, end - 0.06));
+        level.gain.linearRampToValueAtTime(0, end); // final sin chasquido
+        source.connect(level).connect(getSfxOutput());
+        source.start();
+    }).catch(() => SYNTH_FUNCTIONS[soundId]?.()); // si falla, el sonido sintetizado
 }
 
 function playCustomSFXFile(fileBlob) {
@@ -2232,6 +2301,8 @@ async function loadSFXManifest() {
         Object.entries(own).forEach(([id, file]) => { hostedSfxUrls[id] = new URL(`sfx/${file}`, location.href).href; });
         navigator.serviceWorker?.ready.then((reg) =>
             reg.active?.postMessage({ type: "CACHE_QUIET", urls: Object.values(hostedSfxUrls) }));
+        // En memoria desde el principio, para que respondan al primer toque
+        Object.values(hostedSfxUrls).forEach((url) => fetchSfxFile(url).catch(() => {}));
     } catch (e) { /* sin efectos grabados: sintetizador */ }
     const manifestUrl = `${AUDIO_LIBRARY_BASE_URL}sfx/sfx-manifest.json`;
     try {

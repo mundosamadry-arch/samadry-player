@@ -15,38 +15,14 @@ Ultima actualizacion: 2026-12-23
 
 1. Probar en iPhone, Android y microfono reales (volumen, sin conexion, voz, bloqueo de pantalla).
 2. Canciones de Piratas, Exploradores, Bluey, Kpop y Spiderman: Samuel sube los MP3 al hosting y pasa los nombres; despues se actualiza `playlists.json`.
-3. Efectos de ElevenLabs (detalle abajo): descargar los generados, crear los que faltan, ponerlos en `sfx/` y anadirlos a `sfx/manifest.json`. Publicar con OK de Samuel. Al acabar, apagar el conector.
+3. Efectos de ElevenLabs: integrados; falta publicarlos en las dos direcciones (OK de Samuel) y apagar el conector.
 
-### Efectos de ElevenLabs
+### Efectos de ElevenLabs (integrados el 2026-12-23)
 
-Flow `YQ0o6qo0MmtAJ1IrS4Np`. Hasta 4 tomas por sonido, 32 creditos cada 4 tomas. Enviar como mucho unos 12 sonidos por tanda (con unas 60 generaciones en cola da error 429). Para descargar hacen falta `creative_get_flow_run_status` o `creative_get_generations` con listas de verdad; si dicen "must be an array", reconectar el conector o abrir otra sesion.
-
-| Sonido (id en la app) | Nodo del flow |
-|---|---|
-| applause | 5w353sOUL7HaFPMixqRt |
-| drumroll | AA11CY8zr3zjEBt1SkGT |
-| magic | xWAViD6AFtOwvbgIvpi0 |
-| horn | WumnPUxUxaMT36EzrKpJ |
-| laughs | I5VLOuGARfy72OSVq2an |
-| fanfare | aNaZRTPmh0FfeduYx0G0 |
-| explosion | tqL2UZ74iXs5RKtRBOGP |
-| round | 6fh7a1C1cUVz6LvHeMC4 |
-| whistle | aYd5WSw8qliBhBmvjNiY |
-| suspense | BL9Q7WnFf5uPEtzQMrZ0 |
-| ding | HoagxJnzDb0kfunAfLSe |
-| error | LA0tN5ycXQWUgG1dmbH1 |
-| canon | P7pNtrgNobDXmczqfFXW |
-| sword | iucg1WZAvoivfXzj6f1E |
-| waves | h0RWHRz24iNMUl1UkGMf |
-| parrot | 5xJOVaQORNlaraSk1AuD |
-| jungle | l2loT7Gz5CczYQZOL2OE |
-| woof | 08GvuEhzRkQPFaVTI9Ix |
-| airHornK | bj0ZZis7woVpzgj7sASD |
-| crowdK | MXBx1VfZhM9nCHrtlppp |
-
-La ultima vez que se miro, `round`, `suspense`, `parrot`, `airHornK` y `crowdK` seguian generandose: comprobar que terminaron.
-
-Faltan por generar: powerup; piratas: abordaje, treasure, alarmP, victoriaP, shark; exploradores: advHorn, discovery, compass, beast, cave, victoriaE, alertE, march; bluey: happyB, surpriseB, danceB, cricket, fluteB, gameB, friend, family; kpop: beatDrop, cheerK, cymbalK, synthK, dropK, woahK, fanchant; spiderman: webshoot, swingS, thwip, villainS, alertS, boomS, powerS, victoryS, cityS. Usar descripciones genericas, sin imitar sonidos de marcas o series.
+- Los 58 sonidos de la app tienen su MP3 en `sfx/` y su linea en `sfx/manifest.json`. Originales: carpeta local `efectos-samadry/` y ZIP (fuera de git). En ElevenLabs: flows `YQ0o6qo0MmtAJ1IrS4Np` (20) y `c3pdOCyGmSdVTZoNHwvU` (38).
+- `playHostedSFXUrl` (`app.js`) los reproduce por Web Audio: se cargan en memoria al abrir, se igualan de volumen (`SFX_TARGET_DB`, los originales vienen bajos) y pasan por un limitador. Si uno falla o tarda mas de 1,5 s, suena el sintetizado.
+- Para cambiar un sonido, usar un **nombre de archivo nuevo** y apuntarlo en el manifest: los moviles guardan copia y con el mismo nombre seguirian oyendo el antiguo.
+- Probado en Chrome de escritorio con red y sin red. Sin escuchar en un altavoz real ni en un movil.
 
 ## Version "fiestas" del 2026-12-22 (publicada ese dia en las dos direcciones, con OK de Samuel)
 
@@ -60,7 +36,7 @@ Codigo nuevo en `show.js` (se carga despues de `app.js` y usa sus variables). Su
 - **iPhone/iPad:** no dejan cambiar `audio.volume`. Sin CORS en el hosting, "bajar musica" pausa y sigue, y no hay fundido. Con CORS (activo desde el 2026-12-22), la app lo detecta sola y pasa la musica por Web Audio, con volumen y fundidos. Las canciones se piden con `?cors=1` porque la CDN de Hostinger guarda copias antiguas sin el permiso (`corsAudioUrl` en `app.js`, `downloadAudio` en `sw.js`).
 - **Corte al saltar en una cancion (arreglado y publicado el 2026-12-23, `samadry-v8`):** al activar CORS, si la cancion se guardaba mientras sonaba, Chrome recibia parte de la red y parte de la copia y paraba con `PIPELINE_ERROR_READ`. `sw.js` mantiene el origen con el que empezo (`startedFromNetwork`) y `app.js` retoma la cancion si aun asi hay un error.
 - El `sfx/sfx-manifest.json` del hosting apunta a un `explosion.mp3` que no existe (404); la app ahora ignora los que no se abren.
-- **Efectos grabados:** `sfx/manifest.json` = `{"id_del_sonido": "archivo.mp3"}`. Vacio de momento: suenan los sintetizados. Estado de los de ElevenLabs: en "Pendiente".
+- **Efectos grabados:** `sfx/manifest.json` = `{"id_del_sonido": "archivo.mp3"}`. Ver "Efectos de ElevenLabs".
 
 Probado en Chrome de escritorio a tamano movil, con el iPhone y la voz **simulados**. Sin probar: iPhone, Android y microfono reales.
 
