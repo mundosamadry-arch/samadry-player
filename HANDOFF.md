@@ -4,7 +4,7 @@ Ultima actualizacion: 2026-12-23
 
 ## Estado actual resumido
 
-- Web publicada: `https://mundosamadry-arch.github.io/` (repo `mundosamadry-arch.github.io`). El repo `samadry-player` tambien publica solo, desde `main`, en `https://mundosamadry-arch.github.io/samadry-player/`. **Un push a `main` de cualquiera de los dos es una publicacion: pedir OK a Samuel.**
+- Web publicada: `https://mundosamadry-arch.github.io/` (repo `mundosamadry-arch.github.io`). El repo `samadry-player` tambien publica solo, desde `main`, en `https://mundosamadry-arch.github.io/samadry-player/`. **Un push a `main` de cualquiera de los dos es una publicacion: pedir OK a Samuel.** La documentacion suelta se guarda en la rama `notas-traspaso`, que no publica.
 - Al publicar en el repo raiz hay que copiar: `index.html`, `index.css`, `look.css`, `app.js`, `show.js`, la carpeta `sfx/`, `sw.js`, `catalogo.html`, `manifest.json`, `playlists.json`, `icon.svg` e `icon-*.png`.
 - La musica esta en `https://animacionesinfantilesmusicales.com/player/samadry-audio/`. Solo la lista Juegos (4 canciones) y las especiales (Tarta y Mundo Samadry) tienen musica; las otras cinco listas estan vacias.
 - Spotify es opcional, requiere Premium y sigue sin probarse con una cuenta real.
@@ -14,8 +14,9 @@ Ultima actualizacion: 2026-12-23
 ## Pendiente (2026-12-23)
 
 1. Probar en iPhone, Android y microfono reales (volumen, sin conexion, voz, bloqueo de pantalla).
-2. Canciones de Piratas, Exploradores, Bluey, Kpop y Spiderman: Samuel sube los MP3 al hosting y pasa los nombres; despues se actualiza `playlists.json`.
+2. Canciones de Piratas, Exploradores, Bluey, Kpop y Spiderman: Samuel pidio 12 por tematica. Desde el 2026-12-23 las lleva la sesion "Canciones Suno para Samadry Player". Este repo es publico: no meter aqui MP3 ni letras. Cuando esten, Samuel sube los MP3 al hosting y se actualiza el `playlists.json` de alli (`catalogo.html`, "Gestionar canciones"); las pestanas aparecen solas.
 3. Escuchar los 58 efectos en un movil y un altavoz reales (publicados el 2026-12-23 en las dos direcciones, con OK de Samuel) y cambiar los que no gusten. Apagar el conector de ElevenLabs.
+4. Ofrecido a Samuel y sin respuesta: un archivo que lleve la copia antigua (`https://animacionesinfantilesmusicales.com/player/`, "Animacion Show Player") a la app nueva, que subiria el a Hostinger; y una guia de una pagina para los animadores.
 
 ### Efectos de ElevenLabs (integrados el 2026-12-23)
 
