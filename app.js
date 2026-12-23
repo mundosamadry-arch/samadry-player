@@ -1356,7 +1356,7 @@ const SOUNDBOARD_THEME_LABELS = {
 
 let currentSoundboardSounds = GENERIC_SOUNDS; // sonidos visibles ahora (para el modo escenario)
 
-function renderSoundboard(sounds, label) {
+function renderSoundboard(sounds) {
     currentSoundboardSounds = sounds;
     const grid = document.getElementById("soundboard-grid");
     if (!grid) return;
@@ -1390,10 +1390,6 @@ function renderSoundboard(sounds, label) {
         grid.appendChild(pad);
     });
 
-    // Actualizar label del tema en el header del panel
-    const themeLabel = document.getElementById("soundboard-theme-label");
-    if (themeLabel) themeLabel.textContent = label || "🎉 Genérico";
-
     // Actualizar select del custom SFX binder con los sonidos actuales
     const sfxSelect = document.getElementById("sfx-select-to-bind");
     if (sfxSelect) {
@@ -1409,6 +1405,48 @@ function renderSoundboard(sounds, label) {
     // Si el modo escenario está abierto, refrescar también sus pads
     const stage = document.getElementById("stage-mode");
     if (stage && !stage.classList.contains("hidden")) renderStageSoundboard();
+}
+
+// --- Temática: color de la app y juego de efectos ---
+// La manda la lista o la fiesta; con listas sin temática propia vale la elegida a mano.
+let currentTheme = "juegos";
+let pickedTheme = "";
+
+function applyTheme(theme) {
+    currentTheme = THEMATIC_SOUNDS[theme] ? theme : "juegos";
+    window.applyLook?.(currentTheme, SOUNDBOARD_THEME_LABELS[currentTheme]);
+    document.getElementById("theme-select").value = currentTheme;
+    renderSoundboard(THEMATIC_SOUNDS[currentTheme] || GENERIC_SOUNDS);
+    renderStageThemes();
+}
+
+function pickTheme(theme) {
+    pickedTheme = theme;
+    applyTheme(theme);
+}
+
+function renderStageThemes() {
+    document.getElementById("stage-themes").replaceChildren(...Object.entries(SOUNDBOARD_THEME_LABELS).map(([key, label]) => {
+        const button = document.createElement("button");
+        button.className = `stage-playlist ${key === currentTheme ? "active" : ""}`;
+        button.textContent = label;
+        button.onclick = () => {
+            pickTheme(key);
+            backToStageTop();
+        };
+        return button;
+    }));
+}
+
+const themeSelect = document.getElementById("theme-select");
+themeSelect.replaceChildren(...Object.entries(SOUNDBOARD_THEME_LABELS).map(([key, label]) => new Option(label, key)));
+themeSelect.addEventListener("change", () => pickTheme(themeSelect.value));
+
+// Las listas temáticas solo se enseñan cuando tienen canciones
+function refreshListTabs() {
+    Object.keys(THEMATIC_SOUNDS).forEach((key) => {
+        document.getElementById(`tab-${key}`).hidden = !PLAYLISTS[key].length;
+    });
 }
 
 // ============================================================
@@ -1444,7 +1482,7 @@ function renderStagePlaylists() {
         button.innerHTML = `<span>${emoji}</span><strong>${label}</strong><small>${count} ${count === 1 ? "canción" : "canciones"}</small>`;
         button.addEventListener("click", async () => {
             switchPlaylistTab(`tab-${key}`);
-            renderStagePlaylists();
+            backToStageTop();
             if (PLAYLISTS[key]?.length) {
                 loadTrack(key, 0);
                 await playCurrentTrack();
@@ -1454,17 +1492,27 @@ function renderStagePlaylists() {
     });
 }
 
+function setStageLabel(id, text) {
+    document.querySelector(`#${id} .n`).textContent = text;
+}
+
+let voiceMessageTimer = null;
+
 function updateVoiceStatus(message) {
-    const status = document.getElementById("stage-voice-status");
-    if (status) {
-        status.textContent = message || (voiceActive ? "Escuchando: di una orden" : (voiceMode === "always" ? "Micrófono apagado" : "Pulsa 🎙️ para dar una orden"));
-        status.classList.toggle("listening", voiceActive);
+    if (message) {
+        clearTimeout(voiceMessageTimer);
+        voiceMessageTimer = setTimeout(() => {
+            voiceMessageTimer = null;
+            updateVoiceStatus();
+        }, 3500);
     }
-    const stageButton = document.getElementById("stage-voice");
-    if (stageButton) {
-        stageButton.classList.toggle("active-voice", voiceActive);
-        stageButton.textContent = voiceActive ? "🎙️ Te escucho…" : (voiceMode === "always" ? "🎙️ Escuchar" : "🎙️ Pulsa y habla");
+    // Un mensaje se queda sus segundos aunque el micrófono se apague entretanto
+    if (message || !voiceMessageTimer) {
+        document.getElementById("stage-voice-status").textContent =
+            message || (voiceActive && voiceMode === "button" ? "Te escucho: di una orden" : "");
     }
+    document.getElementById("stage-voice").classList.toggle("active-voice", voiceActive);
+    setStageLabel("stage-voice", voiceActive ? "Te oigo" : "Voz");
 }
 
 function syncStageInfo() {
@@ -1474,6 +1522,16 @@ function syncStageInfo() {
     if (s) s.textContent = document.getElementById("track-subtitle").textContent;
     updateStageNext();
 }
+
+function isStageOpen() {
+    return !document.getElementById("stage-mode").classList.contains("hidden");
+}
+
+function backToStageTop() {
+    document.getElementById("stage-mode").scrollTo({ top: 0, behavior: "smooth" });
+}
+
+let screenHintShown = false;
 
 function openStageMode() {
     const el = document.getElementById("stage-mode");
@@ -1487,13 +1545,22 @@ function openStageMode() {
     const db = document.getElementById("stage-duck");
     if (db) db.classList.toggle("active-duck", isDucked);
     el.classList.remove("hidden");
+    el.scrollTop = 0;
+    document.body.classList.add("on-stage");
     document.documentElement.requestFullscreen?.()?.catch(() => {}); // si el navegador no deja, seguir sin ella
+    requestWakeLock().then((ok) => {
+        if (ok || screenHintShown) return;
+        screenHintShown = true;
+        showToast("📱 La pantalla puede apagarse sola: pon el bloqueo automático en «Nunca»");
+    });
 }
 
 function closeStageMode() {
     const el = document.getElementById("stage-mode");
     if (el) el.classList.add("hidden");
+    document.body.classList.remove("on-stage");
     setStageLock(false);
+    if (!userWantsPlayback) releaseWakeLock();
     if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) {} }
 }
 
@@ -3162,6 +3229,7 @@ function switchPlaylistTab(tabId) {
     if (searchInput) searchInput.value = "";
     const favBtn = document.getElementById("fav-toggle-btn");
     if (favBtn) favBtn.classList.remove("active");
+    showSearch(false);
 
     // Ocultar / Mostrar zona de subida local (elemento opcional, puede no existir)
     const uploader = document.getElementById("local-uploader-area");
@@ -3175,12 +3243,10 @@ function switchPlaylistTab(tabId) {
     
     renderSongsList();
 
-    // Auto-cambiar soundboard según la temática de la playlist
-    const theme = key === "fiesta" ? getActiveParty()?.theme : key;
-    const thematicSounds = THEMATIC_SOUNDS[theme];
-    const themeLabel = SOUNDBOARD_THEME_LABELS[theme] || "🎉 Genérico";
-    window.applyLook?.(theme, themeLabel);
-    renderSoundboard(thematicSounds || GENERIC_SOUNDS, themeLabel);
+    // La temática: la de la lista; si no tiene, la elegida a mano o la de la fiesta activa
+    const listTheme = key === "fiesta" ? getActiveParty()?.theme : key;
+    if (THEMATIC_SOUNDS[listTheme]) pickedTheme = "";
+    applyTheme(THEMATIC_SOUNDS[listTheme] ? listTheme : (pickedTheme || getActiveParty()?.theme));
     renderStagePlaylists();
 }
 
@@ -3790,6 +3856,8 @@ document.getElementById("stage-play")?.addEventListener("click", togglePlay);
 document.getElementById("stage-duck")?.addEventListener("click", toggleDuck);
 document.getElementById("stage-voice")?.addEventListener("click", () => toggleVoiceAssistant());
 document.getElementById("stage-voice-commands")?.addEventListener("click", openVoiceCommands);
+document.getElementById("stage-more").addEventListener("click", () =>
+    document.getElementById("stage-extra").scrollIntoView({ behavior: "smooth" }));
 document.getElementById("stage-tarta")?.addEventListener("click", async () => {
     loadTrack("tarta", 0);
     await playCurrentTrack();
@@ -3835,6 +3903,24 @@ document.getElementById("fullscreen-btn").addEventListener("click", () => {
 // Pestañas de Playlist
 ["juegos", "piratas", "exploradores", "bluey", "kpop", "spiderman", "locales", "fiesta"].forEach((key) => {
     document.getElementById(`tab-${key}`).addEventListener("click", () => switchPlaylistTab(`tab-${key}`));
+});
+
+// En el móvil el buscador está plegado detrás de la lupa
+function showSearch(open) {
+    document.querySelector(".playlist-tabs-container").classList.toggle("search-open", open);
+    document.getElementById("search-toggle-btn").setAttribute("aria-expanded", String(open));
+}
+
+document.getElementById("search-toggle-btn").addEventListener("click", (e) => {
+    const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
+    const input = document.getElementById("song-search");
+    showSearch(open);
+    if (open) {
+        input.focus();
+    } else if (input.value) {
+        input.value = "";
+        input.dispatchEvent(new Event("input"));
+    }
 });
 
 // Buscador de canciones (en todas las listas)
@@ -4042,13 +4128,29 @@ window.addEventListener("keydown", (e) => {
 // PWA: SERVICE WORKER, OFFLINE, WAKE LOCK, INSTALACIÓN
 // ============================================================
 
+// El mismo número que VERSION en sw.js: hay que subir los dos en cada publicación
+const APP_VERSION = 10;
+
 // --- Registro del Service Worker ---
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
         navigator.serviceWorker.register("sw.js")
-            .then((reg) => console.log("Service Worker registrado:", reg.scope))
+            .then((reg) => {
+                console.log("Service Worker registrado:", reg.scope);
+                // Una app instalada puede pasar días sin recargarse: al volver a ella, mirar si hay versión nueva.
+                // Nunca en pleno show: el cambio descarga archivos.
+                document.addEventListener("visibilitychange", () => {
+                    if (document.visibilityState === "visible" && !userWantsPlayback && !isStageOpen()) reg.update().catch(() => {});
+                });
+            })
             .catch((err) => console.warn("No se pudo registrar el Service Worker:", err));
     });
+
+    // Entra una versión nueva: preguntarle el número, porque la página recién abierta ya suele ser la nueva
+    navigator.serviceWorker.addEventListener("controllerchange", () =>
+        navigator.serviceWorker.controller?.postMessage({ type: "VERSION" }));
+    document.getElementById("update-now").onclick = () => location.reload();
+    document.getElementById("update-later").onclick = () => document.getElementById("update-notice").classList.add("hidden");
 
     // Escuchar progreso de la pre-descarga de audio
     navigator.serviceWorker.addEventListener("message", (event) => {
@@ -4061,35 +4163,41 @@ if ("serviceWorker" in navigator) {
             finishOfflineDownload(data);
         }
         if (data.type === "AUDIO_CACHED") refreshOfflineUrls();
+        if (data.type === "VERSION" && data.version > APP_VERSION) {
+            document.getElementById("update-notice").classList.remove("hidden");
+        }
     });
 }
 
-// --- Wake Lock: mantener la pantalla encendida durante el show ---
+// --- Wake Lock: pantalla encendida mientras suena música o el Modo Escenario está abierto ---
 let wakeLock = null;
 
+// Devuelve si se ha podido (hay móviles que no dejan, o no con el ahorro de batería)
 async function requestWakeLock() {
+    if (wakeLock && !wakeLock.released) return true;
     try {
-        if ("wakeLock" in navigator) {
-            wakeLock = await navigator.wakeLock.request("screen");
-        }
+        const lock = await navigator.wakeLock.request("screen");
+        if (wakeLock && !wakeLock.released) lock.release().catch(() => {}); // llegaron dos a la vez
+        else wakeLock = lock;
+        if (nativePlayer.paused && !userWantsPlayback) releaseWakeLock(); // se paró mientras llegaba
+        return true;
     } catch (err) {
-        // Algunos navegadores la bloquean si la pestaña no está activa; no es crítico
         console.warn("Wake Lock no disponible:", err.message);
+        return false;
     }
 }
 
 function releaseWakeLock() {
-    if (wakeLock) {
-        wakeLock.release().catch(() => {});
-        wakeLock = null;
-    }
+    if (!wakeLock || isStageOpen()) return;
+    wakeLock.release().catch(() => {});
+    wakeLock = null;
 }
 
 // Re-adquirir el bloqueo al volver a la app si seguía reproduciéndose
 document.addEventListener("visibilitychange", () => {
     // En iPhone, una llamada deja el audio interrumpido
     if (document.visibilityState === "visible" && gainRouted && audioCtx.state !== "running") audioCtx.resume().catch(() => {});
-    if (document.visibilityState === "visible" && !nativePlayer.paused) {
+    if (document.visibilityState === "visible" && (!nativePlayer.paused || isStageOpen())) {
         requestWakeLock();
     }
 });
@@ -4322,7 +4430,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     }
 
     // Renderizar soundboard genérico primero (para que loadCustomSFXFromDB encuentre los pads)
-    renderSoundboard(GENERIC_SOUNDS, "🎉 Genérico");
+    renderSoundboard(GENERIC_SOUNDS);
 
     // Cargar sonidos personalizados de IndexedDB
     loadCustomSFXFromDB();
@@ -4333,6 +4441,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     refreshOfflineUrls();
     loadSFXManifest();
     loadHostedPlaylists().then(() => {
+        refreshListTabs();
         rebuildPartyPlaylist();
         refreshCurrentView();
         renderStagePlaylists();

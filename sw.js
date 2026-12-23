@@ -3,10 +3,10 @@
    Caché offline para que la música y la app funcionen sin conexión.
    ========================================================================== */
 
-// Sube este número cuando cambies el contenido del propio SW para forzar
-// la limpieza de cachés antiguas. El contenido de la app (app.js, index.html)
-// se actualiza solo gracias a la estrategia network-first.
-const CACHE_VERSION = "samadry-v9";
+// Sube este número en CADA publicación, y el mismo en APP_VERSION (app.js): es lo que
+// hace salir el aviso «Hay versión nueva» en las apps que ya estaban abiertas.
+const VERSION = 10;
+const CACHE_VERSION = `samadry-v${VERSION}`;
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 // Sin versión a propósito: actualizar la app no debe borrar la música descargada.
 const AUDIO_CACHE = "samadry-audio";
@@ -34,7 +34,8 @@ self.addEventListener("install", (event) => {
     event.waitUntil(
         caches.open(SHELL_CACHE)
             // Uno a uno: si falta un archivo, los demás se guardan igual
-            .then((cache) => Promise.allSettled(SHELL_ASSETS.map((asset) => cache.add(asset))))
+            // "reload": GitHub deja 10 minutos de copia en el navegador y se mezclarían versiones
+            .then((cache) => Promise.allSettled(SHELL_ASSETS.map((asset) => cache.add(new Request(asset, { cache: "reload" })))))
             .then(() => self.skipWaiting())
     );
 });
@@ -147,7 +148,8 @@ async function shellResponse(event) {
         if (font) return font;
     }
 
-    const network = fetch(req).then((res) => {
+    // Los archivos de la app se comprueban siempre con el servidor (si no han cambiado, no se descargan)
+    const network = (isFont ? fetch(req) : fetch(req.url, { cache: "no-cache" })).then((res) => {
         const cacheable = isFont ? (res.ok || res.type === "opaque") : (res.ok && url.origin === self.location.origin);
         if (cacheable) event.waitUntil(cache.put(req, res.clone()));
         return res;
@@ -184,6 +186,7 @@ async function notifyClients(message) {
 
 self.addEventListener("message", (event) => {
     const { type, urls } = event.data || {};
+    if (type === "VERSION") event.source.postMessage({ type, version: VERSION });
     if (!Array.isArray(urls)) return;
 
     // Botón "Descargar": con progreso y resultado

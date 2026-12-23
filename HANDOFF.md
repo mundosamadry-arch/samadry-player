@@ -5,7 +5,7 @@ Ultima actualizacion: 2026-12-23
 ## Estado actual resumido
 
 - Web publicada: `https://mundosamadry-arch.github.io/` (repo `mundosamadry-arch.github.io`). El repo `samadry-player` tambien publica solo, desde `main`, en `https://mundosamadry-arch.github.io/samadry-player/`. **Un push a `main` de cualquiera de los dos es una publicacion: pedir OK a Samuel.**
-- Al publicar en el repo raiz hay que copiar: `index.html`, `index.css`, `app.js`, `show.js`, la carpeta `sfx/`, `sw.js`, `catalogo.html`, `manifest.json`, `playlists.json`, `icon.svg` e `icon-*.png`.
+- Al publicar en el repo raiz hay que copiar: `index.html`, `index.css`, `look.css`, `app.js`, `show.js`, la carpeta `sfx/`, `sw.js`, `catalogo.html`, `manifest.json`, `playlists.json`, `icon.svg` e `icon-*.png`.
 - La musica esta en `https://animacionesinfantilesmusicales.com/player/samadry-audio/`. Solo la lista Juegos (4 canciones) y las especiales (Tarta y Mundo Samadry) tienen musica; las otras cinco listas estan vacias.
 - Spotify es opcional, requiere Premium y sigue sin probarse con una cuenta real.
 
@@ -23,6 +23,15 @@ Ultima actualizacion: 2026-12-23
 - `playHostedSFXUrl` (`app.js`) los reproduce por Web Audio: se cargan en memoria al abrir, se igualan de volumen (`SFX_TARGET_DB`, los originales vienen bajos) y pasan por un limitador. Si uno falla o tarda mas de 1,5 s, suena el sintetizado.
 - Para cambiar un sonido, usar un **nombre de archivo nuevo** y apuntarlo en el manifest: los moviles guardan copia y con el mismo nombre seguirian oyendo el antiguo.
 - Probado en Chrome de escritorio con red y sin red. Sin escuchar en un altavoz real ni en un movil.
+
+## Cuatro mejoras para el directo (2026-12-23, `samadry-v10`, pendiente de publicar con OK de Samuel)
+
+- **Escenario sin deslizar:** `.stage-live` llena la pantalla (mandos, 9 efectos y 5 botones: Estatuas, Sorpresa, Tarta, Samadry, Voz) y los efectos se estiran con el hueco que quede. En horizontal, mandos a la izquierda y efectos a la derecha. Lo demas esta debajo, en `#stage-extra` (boton «Más»). Los mensajes de voz salen un momento en el sitio de «Después: …».
+- **Pantalla encendida:** `requestWakeLock` / `releaseWakeLock` (`app.js`) la mantienen mientras suena musica **o** Escenario esta abierto. Antes cada cancion pedia un permiso nuevo sin soltar el anterior. Si el movil no deja, sale un aviso (una vez) y tambien lo dice «¿Listo para el show?».
+- **Aviso «Hay versión nueva»:** al publicar hay que subir **el mismo numero** en `VERSION` (`sw.js`) y `APP_VERSION` (`app.js`). La app busca cambios al volver a ella, nunca con musica o en Escenario, y el aviso se esconde mientras suena. Funciona desde v10: quien tenga la v9 abierta no lo vera hasta la siguiente. Los archivos de la app se comprueban siempre con el servidor (`no-cache`), porque GitHub deja 10 minutos de copia y se podian mezclar versiones.
+- **Movil compacto y listas vacias escondidas:** `refreshListTabs` ensena Piratas, Exploradores, Bluey, Kpop y Spiderman solo si tienen canciones. Como al elegir la lista se cambiaban los efectos, ahora hay un selector de **tematica** aparte (`#theme-select` en Efectos y `#stage-themes` en Escenario). `pickedTheme` es la elegida a mano: vale para Juegos y Mis canciones; una lista o fiesta con tematica propia manda sobre ella. El buscador esta detras de la lupa en el movil.
+- Probado en Chrome de escritorio, en ocho tamanos de pantalla, con el iPhone, la voz y el bloqueo de pantalla **simulados**. Sin probar en moviles reales. En iPhone, el bloqueo de pantalla en la app instalada depende de la version de iOS.
+- Para probar en local, usar un servidor que aguante muchas conexiones: `python3 -m http.server` corta algunas al cargar los 58 efectos y aparecen errores falsos (`rebuildPartyPlaylist is not defined` = no llego a cargar `show.js`).
 
 ## Rediseño visual (publicado el 2026-12-23 en las dos direcciones, con OK de Samuel)
 

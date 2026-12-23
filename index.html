@@ -147,6 +147,7 @@
 
                 <!-- Listas de Reproducción por Pestañas -->
                 <div class="playlist-tabs-container">
+                    <button id="search-toggle-btn" class="search-toggle" title="Buscar una canción" aria-label="Buscar una canción" aria-expanded="false"><span class="ic" data-icon="search" aria-hidden="true"></span></button>
                     <div class="song-search-bar">
                         <input type="search" id="song-search" placeholder="Buscar una canción" aria-label="Buscar una canción">
                         <button id="fav-toggle-btn" title="Ver favoritas">⭐</button>
@@ -154,11 +155,11 @@
                     <div class="playlist-tabs" role="tablist">
                         <button id="tab-fiesta" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-fiesta">🎉 Mi fiesta</button>
                         <button id="tab-juegos" class="tab-btn active" role="tab" aria-selected="true" aria-controls="playlist-juegos">🏃 Juegos</button>
-                        <button id="tab-piratas" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-piratas">🏴‍☠️ Piratas</button>
-                        <button id="tab-exploradores" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-exploradores">🧭 Exploradores</button>
-                        <button id="tab-bluey" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-bluey">💙 Bluey</button>
-                        <button id="tab-kpop" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-kpop">🎤 Kpop</button>
-                        <button id="tab-spiderman" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-spiderman">🕷️ Spiderman</button>
+                        <button id="tab-piratas" hidden class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-piratas">🏴‍☠️ Piratas</button>
+                        <button id="tab-exploradores" hidden class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-exploradores">🧭 Exploradores</button>
+                        <button id="tab-bluey" hidden class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-bluey">💙 Bluey</button>
+                        <button id="tab-kpop" hidden class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-kpop">🎤 Kpop</button>
+                        <button id="tab-spiderman" hidden class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-spiderman">🕷️ Spiderman</button>
                         <button id="tab-locales" class="tab-btn" role="tab" aria-selected="false" aria-controls="playlist-locales">📁 Mis canciones</button>
                     </div>
 
@@ -180,7 +181,8 @@
             <!-- COLUMNA DERECHA: BANCO DE SONIDOS (SOUNDBOARD) -->
             <section id="zona-sonidos" class="panel soundboard-panel" aria-label="Banco de Efectos de Sonido">
                 <div class="panel-header">
-                    <h2>Efectos <span id="soundboard-theme-label" class="soundboard-theme-badge">🎉 Genérico</span></h2>
+                    <h2>Efectos</h2>
+                    <select id="theme-select" class="theme-select" aria-label="Temática de los efectos"></select>
                     <span class="hotkey-tip">Teclas 1 a 9</span>
                 </div>
 
@@ -213,6 +215,13 @@
                 <span>Desarrollado para Animaciones Musicales Infantiles</span>
             </div>
         </footer>
+    </div>
+
+    <!-- AVISO DE VERSIÓN NUEVA (se esconde mientras suena música) -->
+    <div id="update-notice" class="update-notice hidden" role="status">
+        <span>✨ Hay versión nueva</span>
+        <button id="update-now">Actualizar</button>
+        <button id="update-later" class="update-later" aria-label="Más tarde">✕</button>
     </div>
 
     <!-- MENÚ INFERIOR (solo móvil) -->
@@ -292,47 +301,53 @@
 
     <!-- MODO ESCENARIO (botones gigantes para usar en directo) -->
     <div id="stage-mode" class="hidden">
-        <div class="stage-top">
-            <div class="stage-track">
-                <div id="stage-track-title" class="stage-track-title">Selecciona una pista</div>
-                <div id="stage-track-sub" class="stage-track-sub">Listado temático</div>
+        <!-- Lo de directo: cabe en una pantalla, sin deslizar -->
+        <div class="stage-live">
+            <div class="stage-top">
+                <div class="stage-track">
+                    <div id="stage-track-title" class="stage-track-title">Selecciona una pista</div>
+                    <div id="stage-track-sub" class="stage-track-sub">Listado temático</div>
+                </div>
+                <button id="stage-lock-btn" class="stage-exit" title="Bloquear la pantalla" aria-label="Bloquear la pantalla">🔒</button>
+                <button id="stage-exit-btn" class="stage-exit" title="Salir del modo escenario" aria-label="Salir del modo escenario">✕</button>
             </div>
-            <button id="stage-lock-btn" class="stage-exit" title="Bloquear la pantalla" aria-label="Bloquear la pantalla">🔒</button>
-            <button id="stage-exit-btn" class="stage-exit" title="Salir del modo escenario">✕</button>
+
+            <div class="stage-progress"><div id="stage-progress-fill" class="stage-progress-fill"></div></div>
+
+            <!-- El aviso de voz ocupa un momento el sitio de «Después: …» -->
+            <div class="stage-times"><span id="stage-voice-status" class="stage-voice-status" aria-live="polite"></span><span id="stage-next-track"></span><strong id="stage-remaining"></strong></div>
+            <div id="stage-clock" class="show-clock hidden"></div>
+
+            <div class="stage-transport">
+                <button id="stage-prev" class="stage-btn" title="Anterior" data-icon="prev" aria-label="Anterior"></button>
+                <button id="stage-play" class="stage-btn play" title="Reproducir / Pausar" data-icon="play" aria-label="Reproducir o pausar"></button>
+                <button id="stage-next" class="stage-btn" title="Siguiente" data-icon="next" aria-label="Siguiente"></button>
+                <button id="stage-duck" class="stage-btn duck" title="Bajar música para hablar" data-icon="duck" aria-label="Bajar música para hablar"></button>
+            </div>
+
+            <div id="stage-sounds" class="stage-sounds"></div>
+
+            <div class="stage-quick">
+                <button id="stage-freeze" class="stage-btn"><span class="e">🧊</span><span class="n">Estatuas</span></button>
+                <button id="stage-random" class="stage-btn" title="Parada sorpresa"><span class="e">🎲</span><span class="n">Sorpresa</span></button>
+                <button id="stage-tarta" class="stage-btn"><span class="e">🎂</span><span class="n">Tarta</span></button>
+                <button id="stage-mundo" class="stage-btn" title="Mundo Samadry"><span class="e">🌟</span><span class="n">Samadry</span></button>
+                <button id="stage-voice" class="stage-btn stage-voice"><span class="e">🎙️</span><span class="n">Voz</span></button>
+            </div>
         </div>
 
-        <div class="stage-progress"><div id="stage-progress-fill" class="stage-progress-fill"></div></div>
+        <button id="stage-more" class="stage-more" aria-controls="stage-extra">Más: listas, temática y órdenes ↓</button>
 
-        <div class="stage-times"><span id="stage-next-track"></span><strong id="stage-remaining"></strong></div>
-        <div id="stage-clock" class="show-clock hidden"></div>
-
-        <div id="stage-voice-status" class="stage-voice-status" aria-live="polite">Micrófono apagado</div>
-
-        <div class="stage-section-label">Elige una lista</div>
-        <div id="stage-playlists" class="stage-playlists"></div>
-
-        <div class="stage-transport">
-            <button id="stage-prev" class="stage-btn" title="Anterior" data-icon="prev" aria-label="Anterior"></button>
-            <button id="stage-play" class="stage-btn play" title="Reproducir / Pausar" data-icon="play" aria-label="Reproducir o pausar"></button>
-            <button id="stage-next" class="stage-btn" title="Siguiente" data-icon="next" aria-label="Siguiente"></button>
-            <button id="stage-duck" class="stage-btn duck" title="Bajar música para hablar" data-icon="duck" aria-label="Bajar música para hablar"></button>
+        <div id="stage-extra" class="stage-extra">
+            <div class="stage-section-label">Listas</div>
+            <div id="stage-playlists" class="stage-playlists"></div>
+            <div class="stage-section-label">Temática de los efectos</div>
+            <div id="stage-themes" class="stage-playlists"></div>
+            <div class="stage-tools">
+                <button id="stage-voice-commands" class="stage-btn">📋 Órdenes de voz</button>
+                <button id="stage-download" class="stage-btn">⬇️ Descargar lista</button>
+            </div>
         </div>
-
-        <div class="stage-games">
-            <button id="stage-freeze" class="stage-btn">🧊 Estatuas</button>
-            <button id="stage-random" class="stage-btn">🎲 Parada sorpresa</button>
-        </div>
-
-        <div class="stage-quick">
-            <button id="stage-voice" class="stage-btn stage-voice">🎙️ Escuchar</button>
-            <button id="stage-voice-commands" class="stage-btn">📋 Comandos</button>
-            <button id="stage-download" class="stage-btn">⬇️ Lista offline</button>
-            <button id="stage-tarta" class="stage-btn">🎂 Tarta</button>
-            <button id="stage-mundo" class="stage-btn">🌟 Mundo Samadry</button>
-        </div>
-
-        <div class="stage-section-label">Efectos</div>
-        <div id="stage-sounds" class="stage-sounds"></div>
     </div>
 
     <!-- BLOQUEO DEL MODO ESCENARIO -->

@@ -72,6 +72,7 @@ function rebuildPartyPlaylist() {
 
 function setActiveParty(id) {
     if (id !== activePartyId) stopShowClock();
+    pickedTheme = ""; // manda la temática de la fiesta
     activePartyId = id;
     localStorage.setItem(ACTIVE_PARTY_KEY, id);
     const party = getActiveParty();
@@ -409,6 +410,7 @@ async function runReadyCheck() {
         const volume = Math.round(parseFloat(byId("master-volume-slider").value) * 100);
         add(volume < 40 ? "⚠️" : "✅", `Volumen de la app al ${volume} %`);
     }
+    if (!("wakeLock" in navigator)) add("⚠️", "Este móvil no deja mantener la pantalla encendida: pon el bloqueo automático en «Nunca»");
     if (navigator.getBattery) {
         const battery = await navigator.getBattery();
         const level = Math.round(battery.level * 100);
@@ -439,7 +441,7 @@ function cancelRandomStop() {
     clearTimeout(randomStopTimer);
     randomStopTimer = null;
     byId("stage-random").classList.remove("armed");
-    byId("stage-random").textContent = "🎲 Parada sorpresa";
+    setStageLabel("stage-random", "Sorpresa");
 }
 
 // Sin fundido: en estatuas o sillas la música tiene que cortarse al instante
@@ -471,7 +473,7 @@ byId("stage-random").onclick = () => {
     if (!userWantsPlayback) playCurrentTrack();
     const button = byId("stage-random");
     button.classList.add("armed");
-    button.textContent = "🎲 Atentos… (cancelar)";
+    setStageLabel("stage-random", "Cancelar");
     randomStopTimer = setTimeout(() => {
         const wasPlaying = userWantsPlayback;
         cancelRandomStop();
@@ -547,10 +549,14 @@ function applyLook(theme, label) {
     byId("track-disc").dataset.emoji = name ? label.split(" ")[0] : "🎵";
     const color = getComputedStyle(document.body).getPropertyValue("--bg").trim();
     document.querySelector('meta[name="theme-color"]').content = color;
-    // La pestaña elegida, siempre a la vista (sin mover la página)
+    // La pestaña elegida, siempre a la vista (sin mover la página ni cortar otras si ya se ve)
     const tabs = document.querySelector(".playlist-tabs");
     const tab = tabs.querySelector(".tab-btn.active");
-    if (tab) tabs.scrollLeft = tab.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+    if (!tab) return;
+    const left = tab.offsetLeft - tabs.offsetLeft;
+    const right = left + tab.offsetWidth;
+    if (left < tabs.scrollLeft) tabs.scrollLeft = left - 24;
+    else if (right > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = right - tabs.clientWidth + 24;
 }
 
 const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
