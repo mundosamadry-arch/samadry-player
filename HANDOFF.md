@@ -15,7 +15,7 @@ Ultima actualizacion: 2026-12-23
 
 1. Probar en iPhone, Android y microfono reales (volumen, sin conexion, voz, bloqueo de pantalla).
 2. Canciones de Piratas, Exploradores, Bluey, Kpop y Spiderman: Samuel sube los MP3 al hosting y pasa los nombres; despues se actualiza `playlists.json`.
-3. Efectos de ElevenLabs: integrados; falta publicarlos en las dos direcciones (OK de Samuel) y apagar el conector.
+3. Escuchar los 58 efectos en un movil y un altavoz reales (publicados el 2026-12-23 en las dos direcciones, con OK de Samuel) y cambiar los que no gusten. Apagar el conector de ElevenLabs.
 
 ### Efectos de ElevenLabs (integrados el 2026-12-23)
 
