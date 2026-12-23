@@ -24,6 +24,14 @@ Ultima actualizacion: 2026-12-23
 - Para cambiar un sonido, usar un **nombre de archivo nuevo** y apuntarlo en el manifest: los moviles guardan copia y con el mismo nombre seguirian oyendo el antiguo.
 - Probado en Chrome de escritorio con red y sin red. Sin escuchar en un altavoz real ni en un movil.
 
+## Rediseño visual (2026-12-23, pendiente de publicar con OK de Samuel)
+
+- `look.css` (nuevo) se carga despues de `index.css` y manda. Al principio estan los colores de cada tematica (`body[data-theme]`); los iconos son mascaras SVG al final (`data-icon`).
+- `show.js`: `applyLook` cambia el color segun la lista o la tematica de la fiesta; `burstFromPad` lanza emojis al pulsar un efecto (no si el movil pide menos movimiento).
+- `setIcon` (`app.js`) cambia los iconos de reproducir/pausa: no escribir emojis en esos botones.
+- Movil: primero la musica, luego efectos y fiesta, con menu fijo abajo. Volumen y fundido estan ahora dentro del reproductor. En Escenario no se muestran las listas sin canciones.
+- `sw.js` pasa a `samadry-v9`. Al publicar en la web principal copiar tambien `look.css`, `catalogo.html` y `manifest.json`; no copiar `HANDOFF.md`.
+
 ## Version "fiestas" del 2026-12-22 (publicada ese dia en las dos direcciones, con OK de Samuel)
 
 Codigo nuevo en `show.js` (se carga despues de `app.js` y usa sus variables). Sustituye al temporizador antiguo.

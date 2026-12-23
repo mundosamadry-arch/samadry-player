@@ -1152,7 +1152,15 @@ const SYNTH_FUNCTIONS = {
     cityS:     playCityNightSynth,
 };
 
+// Iconos dibujados en look.css
+function setIcon(el, name) {
+    if (!el) return;
+    el.textContent = "";
+    el.dataset.icon = name;
+}
+
 function triggerSFX(soundId) {
+    window.burstFromPad?.(soundId);
     // 1. Archivo local del animador (solo en este navegador)
     if (customSfxBlobs[soundId]) {
         playCustomSFXFile(customSfxBlobs[soundId]);
@@ -1412,7 +1420,8 @@ function renderStageSoundboard() {
     grid.innerHTML = "";
     (currentSoundboardSounds || GENERIC_SOUNDS).forEach((sound) => {
         const pad = document.createElement("button");
-        pad.className = "stage-pad";
+        pad.className = `stage-pad ${sound.color || "pad-pink"}`;
+        pad.setAttribute("data-sound", sound.id);
         pad.innerHTML = `<span class="e">${sound.emoji}</span><span class="n">${sound.name}</span>`;
         pad.addEventListener("click", () => {
             triggerSFX(sound.id);
@@ -1474,7 +1483,7 @@ function openStageMode() {
     syncStageInfo();
     updateVoiceStatus();
     const pb = document.getElementById("stage-play");
-    if (pb) pb.textContent = nativePlayer.paused ? "▶️" : "⏸️";
+    if (pb) setIcon(pb, nativePlayer.paused ? "play" : "pause");
     const db = document.getElementById("stage-duck");
     if (db) db.classList.toggle("active-duck", isDucked);
     el.classList.remove("hidden");
@@ -2241,10 +2250,10 @@ async function initSpotifyPlayerIfReady() {
             const playBtn = document.getElementById("player-play-btn");
             if (state.paused) {
                 disc.style.animationPlayState = "paused";
-                playBtn.textContent = "▶️";
+                setIcon(playBtn, "play");
             } else {
                 disc.style.animationPlayState = "running";
-                playBtn.textContent = "⏸️";
+                setIcon(playBtn, "pause");
             }
         }
     });
@@ -2608,7 +2617,7 @@ function handlePlaybackError(err) {
     console.error("Fallo al reproducir:", err, nativePlayer.error);
     userWantsPlayback = false;
     releaseWakeLock();
-    document.getElementById("player-play-btn").textContent = "▶️";
+    setIcon(document.getElementById("player-play-btn"), "play");
     document.getElementById("track-disc").style.animationPlayState = "paused";
     document.getElementById("audio-source-status").textContent = `Error: ${message}`;
     // Si la copia descargada está dañada, borrarla para que el próximo intento use la red
@@ -2666,7 +2675,7 @@ function startCrossfade(remaining) {
     nativePlayer.play()
         .then(() => {
             requestWakeLock();
-            document.getElementById("player-play-btn").textContent = "⏸️";
+            setIcon(document.getElementById("player-play-btn"), "pause");
             document.getElementById("track-disc").style.animationPlayState = "running";
             fadeVolume(nativePlayer, 0, getTargetVolume(), fadeMs);
             updateActiveSongHighlight();
@@ -2864,7 +2873,7 @@ async function playCurrentTrack() {
             connectNativePlayerToVisualizerIfSafe();
             requestWakeLock();
             fadeVolume(nativePlayer, 0, getTargetVolume(), 600);
-            playBtn.textContent = "⏸️";
+            setIcon(playBtn, "pause");
             document.getElementById("track-disc").style.animationPlayState = "running";
             updateActiveSongHighlight();
         } catch (err) {
@@ -2886,7 +2895,7 @@ function pauseCurrentTrack() {
     // Fundido de salida suave antes de pausar
     fadeVolume(nativePlayer, nativePlayer.volume, 0, 350, () => nativePlayer.pause());
     releaseWakeLock();
-    playBtn.textContent = "▶️";
+    setIcon(playBtn, "play");
     document.getElementById("track-disc").style.animationPlayState = "paused";
 }
 
@@ -2916,7 +2925,7 @@ function stopTrack() {
         nativePlayer.currentTime = 0;
     });
     releaseWakeLock();
-    document.getElementById("player-play-btn").textContent = "▶️";
+    setIcon(document.getElementById("player-play-btn"), "play");
     document.getElementById("track-disc").style.animationPlayState = "paused";
     document.getElementById("audio-progress-slider").value = 0;
     document.getElementById("visual-progress-fill").style.width = "0%";
@@ -3060,11 +3069,11 @@ if ("mediaSession" in navigator) {
 // Sincronizar el botón gigante de play/pausa del modo escenario con el audio real
 nativePlayer.addEventListener("play", () => {
     const b = document.getElementById("stage-play");
-    if (b) b.textContent = "⏸️";
+    if (b) setIcon(b, "pause");
 });
 nativePlayer.addEventListener("pause", () => {
     const b = document.getElementById("stage-play");
-    if (b) b.textContent = "▶️";
+    if (b) setIcon(b, "play");
 });
 
 // Al terminar la pista, reproducir la siguiente o repetir
@@ -3076,7 +3085,7 @@ nativePlayer.addEventListener("ended", () => {
         // La canción de la tarta suena una vez y espera al animador
         userWantsPlayback = false;
         releaseWakeLock();
-        document.getElementById("player-play-btn").textContent = "▶️";
+        setIcon(document.getElementById("player-play-btn"), "play");
         document.getElementById("track-disc").style.animationPlayState = "paused";
         if (loadAfterSpecial()) showToast("Pulsa ▶️ para seguir con el show");
     } else {
@@ -3170,6 +3179,7 @@ function switchPlaylistTab(tabId) {
     const theme = key === "fiesta" ? getActiveParty()?.theme : key;
     const thematicSounds = THEMATIC_SOUNDS[theme];
     const themeLabel = SOUNDBOARD_THEME_LABELS[theme] || "🎉 Genérico";
+    window.applyLook?.(theme, themeLabel);
     renderSoundboard(thematicSounds || GENERIC_SOUNDS, themeLabel);
     renderStagePlaylists();
 }
@@ -3222,7 +3232,7 @@ function buildSongItem(song, key, index, showPlaylistLabel) {
     item.className = `song-item ${isActive ? 'active' : ''}`;
     item.innerHTML = `
         <span class="song-number">${String(index + 1).padStart(2, '0')}</span>
-        <span class="song-play-icon">${playing ? '🔊' : '▶️'}</span>
+        <span class="song-play-icon" data-icon="${playing ? 'wave' : 'play'}"></span>
         <div class="song-details">
             <div class="song-title">${escapeHtml(song.title)}</div>
             <span class="song-tag">${escapeHtml(tagText)}</span>
@@ -3357,11 +3367,11 @@ function updateActiveSongHighlight() {
         const song = songs[idx];
         if (song && currentTrackIndex === idx && currentPlaylistKey === viewPlaylistKey) {
             item.classList.add("active");
-            item.querySelector(".song-play-icon").textContent = nativePlayer.paused ? '▶️' : '🔊';
+            setIcon(item.querySelector(".song-play-icon"), nativePlayer.paused ? "play" : "wave");
         } else {
             item.classList.remove("active");
             if (item.querySelector(".song-play-icon")) {
-                item.querySelector(".song-play-icon").textContent = '▶️';
+                setIcon(item.querySelector(".song-play-icon"), "play");
             }
         }
     });
@@ -4043,7 +4053,7 @@ if ("serviceWorker" in navigator) {
     // Escuchar progreso de la pre-descarga de audio
     navigator.serviceWorker.addEventListener("message", (event) => {
         const data = event.data || {};
-        const btn = document.getElementById("download-offline-btn");
+        const btn = document.querySelector("#download-offline-btn .ic");
         if (data.type === "PRECACHE_PROGRESS" && btn) {
             btn.textContent = `${data.done}/${data.total}`;
         }
@@ -4134,10 +4144,10 @@ async function finishOfflineDownload({ urls, failed }) {
             await removeCachedAudio(url);
         }
     }
-    const btn = document.getElementById("download-offline-btn");
+    const btn = document.querySelector("#download-offline-btn .ic");
     if (btn) {
         btn.textContent = broken.length ? "⚠️" : "✅";
-        setTimeout(() => { btn.textContent = "⬇️"; }, 3000);
+        setTimeout(() => { btn.textContent = ""; }, 3000); // vacío: vuelve el icono dibujado
     }
     showToast(broken.length
         ? `⚠️ ${urls.length - broken.length} guardadas y ${broken.length} con error. Inténtalo otra vez.`

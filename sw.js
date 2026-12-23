@@ -6,7 +6,7 @@
 // Sube este número cuando cambies el contenido del propio SW para forzar
 // la limpieza de cachés antiguas. El contenido de la app (app.js, index.html)
 // se actualiza solo gracias a la estrategia network-first.
-const CACHE_VERSION = "samadry-v8";
+const CACHE_VERSION = "samadry-v9";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 // Sin versión a propósito: actualizar la app no debe borrar la música descargada.
 const AUDIO_CACHE = "samadry-audio";
@@ -20,6 +20,7 @@ const SHELL_ASSETS = [
     "./show.js",
     "./sfx/manifest.json",
     "./index.css",
+    "./look.css",
     "./catalogo.html",
     "./manifest.json",
     "./playlists.json",

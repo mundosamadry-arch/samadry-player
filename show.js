@@ -454,7 +454,7 @@ function freezeMusic() {
     clearInterval(nativePlayer._fadeTimer);
     nativePlayer._fadeTimer = null;
     nativePlayer.pause();
-    byId("player-play-btn").textContent = "▶️";
+    setIcon(byId("player-play-btn"), "play");
     byId("track-disc").style.animationPlayState = "paused";
 }
 
@@ -537,3 +537,55 @@ window.addEventListener("DOMContentLoaded", () => {
     if (getActiveParty()) switchPlaylistTab("tab-fiesta");
     importPartyFromLink();
 });
+
+// ============================================================
+// ASPECTO: color de cada temática y emojis al lanzar un efecto
+// ============================================================
+function applyLook(theme, label) {
+    const name = SOUNDBOARD_THEME_LABELS[theme] && theme !== "juegos" ? theme : "";
+    document.body.dataset.theme = name;
+    byId("track-disc").dataset.emoji = name ? label.split(" ")[0] : "🎵";
+    const color = getComputedStyle(document.body).getPropertyValue("--bg").trim();
+    document.querySelector('meta[name="theme-color"]').content = color;
+    // La pestaña elegida, siempre a la vista (sin mover la página)
+    const tabs = document.querySelector(".playlist-tabs");
+    const tab = tabs.querySelector(".tab-btn.active");
+    if (tab) tabs.scrollLeft = tab.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+}
+
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function burstFromPad(soundId) {
+    if (calmMotion.matches || document.querySelectorAll(".burst").length > 40) return;
+    const pad = [...document.querySelectorAll(`[data-sound="${soundId}"]`)].find((el) => el.offsetParent);
+    const emoji = pad?.querySelector(".pad-emoji, .e")?.textContent;
+    if (!emoji) return;
+    const box = pad.getBoundingClientRect();
+    for (let i = 0; i < 9; i++) {
+        const bit = make("span", { className: "burst", textContent: emoji });
+        bit.setAttribute("aria-hidden", "true");
+        bit.style.left = `${box.left + box.width / 2}px`;
+        bit.style.top = `${box.top + box.height / 2}px`;
+        document.body.append(bit);
+        const angle = (i / 9) * Math.PI * 2 + Math.random();
+        const reach = 90 + Math.random() * 110;
+        const x = Math.cos(angle) * reach;
+        const y = Math.sin(angle) * reach;
+        bit.animate([
+            { transform: "translate(-50%,-50%) scale(.4)", opacity: 1, easing: "cubic-bezier(.1,.8,.3,1)" },
+            { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y - 50}px)) scale(1.3) rotate(${x}deg)`, opacity: 1, offset: 0.55, easing: "ease-in" },
+            { transform: `translate(calc(-50% + ${x * 1.15}px), calc(-50% + ${y + 60}px)) scale(.7) rotate(${x * 2}deg)`, opacity: 0 }
+        ], { duration: 1000 }).onfinish = () => bit.remove();
+    }
+}
+
+document.querySelectorAll(".mobile-nav [data-go]").forEach((button) => {
+    button.onclick = () => document.querySelector(button.dataset.go).scrollIntoView({ behavior: calmMotion.matches ? "auto" : "smooth" });
+});
+byId("nav-stage").onclick = () => byId("stage-mode-btn").click();
+
+// La pista en marcha se nota: gira el disco y se mueven los rayos
+["play", "pause", "ended"].forEach((name) => nativePlayer.addEventListener(name, () =>
+    document.body.classList.toggle("is-playing", !nativePlayer.paused)));
+
+applyLook("juegos", "");

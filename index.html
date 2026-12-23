@@ -8,10 +8,10 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <!-- PWA: instalable y offline -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#5a2fe0">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,12 +20,10 @@
     <link rel="icon" type="image/svg+xml" href="icon.svg">
     <!-- Stylesheet -->
     <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="look.css">
 </head>
-<body>
-    <div class="glass-bg"></div>
-    <div class="glow-orb orb-1"></div>
-    <div class="glow-orb orb-2"></div>
-    <div class="glow-orb orb-3"></div>
+<body class="look">
+    <div class="party-bg" aria-hidden="true"></div>
 
     <div class="app-container">
         <!-- HEADER -->
@@ -39,37 +37,17 @@
             </div>
             
             <div class="header-controls">
-                <div class="show-settings">
-                    <!-- Selector de Crossfade -->
-                    <div class="control-group">
-                        <label for="crossfade-select">Fundido</label>
-                        <select id="crossfade-select" class="custom-select">
-                            <option value="0">Off</option>
-                            <option value="2">2s</option>
-                            <option value="3" selected>3s</option>
-                            <option value="5">5s</option>
-                        </select>
-                    </div>
-
-                    <!-- Master Volume -->
-                    <div class="control-group master-volume-container">
-                        <span class="volume-icon">🔊</span>
-                        <input type="range" id="master-volume-slider" min="0" max="1" step="0.05" value="0.8" class="custom-slider" aria-label="Volumen general">
-                        <span id="master-volume-text">80%</span>
-                    </div>
-                </div>
-
                 <div class="header-actions">
                     <!-- Asistente de Voz -->
-                    <button id="voice-assistant-btn" class="icon-btn voice-btn-inactive" title="Activar Asistente de Voz">🎙️</button>
-                    <button id="voice-commands-btn" class="icon-btn" title="Ver y personalizar comandos de voz">📋</button>
-                    <button id="install-app-btn" class="icon-btn" title="Instalar como app" style="display:none">📲</button>
-                    <button id="download-offline-btn" class="icon-btn" title="Descargar canciones para usar sin conexión">⬇️</button>
-                    <button id="stage-mode-btn" class="icon-btn stage-launch" title="Modo Escenario (botones grandes)">🎬</button>
-                    <a class="icon-btn header-link" href="catalogo.html" title="Gestionar canciones">🗂️</a>
+                    <button id="voice-assistant-btn" class="icon-btn voice-btn-inactive" title="Activar Asistente de Voz"><span class="ic" data-icon="mic" aria-hidden="true"></span><span class="ib-label">Voz</span></button>
+                    <button id="voice-commands-btn" class="icon-btn" title="Ver y personalizar comandos de voz"><span class="ic" data-icon="list" aria-hidden="true"></span><span class="ib-label">Órdenes</span></button>
+                    <button id="install-app-btn" class="icon-btn" title="Instalar como app" style="display:none"><span class="ic" data-icon="phone" aria-hidden="true"></span><span class="ib-label">Instalar</span></button>
+                    <button id="download-offline-btn" class="icon-btn" title="Descargar canciones para usar sin conexión"><span class="ic" data-icon="download" aria-hidden="true"></span><span class="ib-label">Descargar</span></button>
+                    <button id="stage-mode-btn" class="icon-btn stage-launch" title="Modo Escenario (botones grandes)"><span class="ic" data-icon="stage" aria-hidden="true"></span><span class="ib-label">Escenario</span></button>
+                    <a class="icon-btn header-link" href="catalogo.html" title="Gestionar canciones"><span class="ic" data-icon="folder" aria-hidden="true"></span><span class="ib-label">Canciones</span></a>
                     <span id="network-status" class="network-status" title="Estado de conexión">Online</span>
-                    <button id="settings-btn" class="icon-btn" title="Ajustes de Spotify">⚙️</button>
-                    <button id="fullscreen-btn" class="icon-btn" title="Pantalla Completa">⛶</button>
+                    <button id="settings-btn" class="icon-btn" title="Ajustes de Spotify"><span class="ic" data-icon="gear" aria-hidden="true"></span><span class="ib-label">Spotify</span></button>
+                    <button id="fullscreen-btn" class="icon-btn" title="Pantalla Completa"><span class="ic" data-icon="full" aria-hidden="true"></span><span class="ib-label">Pantalla</span></button>
                 </div>
             </div>
         </header>
@@ -78,9 +56,9 @@
         <main class="main-grid">
             
             <!-- COLUMNA IZQUIERDA: ACCESOS RÁPIDOS Y GUION -->
-            <section class="panel timer-panel" aria-label="Fiesta y accesos rápidos">
+            <section id="zona-fiesta" class="panel timer-panel" aria-label="Fiesta y accesos rápidos">
                 <div class="panel-header">
-                    <h2>🎉 Fiesta</h2>
+                    <h2>Fiesta</h2>
                 </div>
                 <div class="party-box">
                     <div class="party-row">
@@ -93,7 +71,7 @@
                     <button id="ready-btn" class="btn ready-btn">✅ ¿Listo para el show?</button>
                 </div>
                 <div class="panel-header">
-                    <h2>🎵 Accesos Rápidos</h2>
+                    <h2>Accesos rápidos</h2>
                 </div>
 
                 <!-- Botones de reproducción rápida -->
@@ -104,22 +82,22 @@
 
                 <!-- Notas y Guion en vivo -->
                 <div class="notes-container">
-                    <h3>📝 Guion y Datos de la Fiesta</h3>
+                    <h3>Notas de la fiesta</h3>
                     <textarea id="live-notes" placeholder="Escribe aquí: nombres de los niños, canciones pedidas por el cliente, sorpresas o recordatorios del show... (se guarda automáticamente)"></textarea>
                 </div>
             </section>
 
             <!-- COLUMNA CENTRAL: REPRODUCTOR DE MÚSICA Y LISTAS -->
-            <section class="panel player-panel" aria-label="Reproductor Musical">
+            <section id="zona-musica" class="panel player-panel" aria-label="Reproductor Musical">
                 <div class="panel-header">
-                    <h2>💿 Reproductor de Música</h2>
+                    <h2>Música</h2>
                 </div>
 
                 <!-- Reproductor Activo -->
                 <div class="active-player-card">
                     <div class="track-info">
                         <div class="track-disc-wrapper">
-                            <div id="track-disc" class="track-disc">💿</div>
+                            <div id="track-disc" class="track-disc" data-emoji="🎵"></div>
                         </div>
                         <div class="track-text">
                             <div id="track-title" class="track-title">Selecciona una pista</div>
@@ -139,19 +117,38 @@
 
                     <!-- Botonera de control -->
                     <div class="player-controls">
-                        <button id="player-loop-btn" class="player-btn toggle-btn" title="Bucle">🔁</button>
-                        <button id="player-prev-btn" class="player-btn" title="Anterior">⏮️</button>
-                        <button id="player-play-btn" class="player-btn play-main-btn" title="Reproducir">▶️</button>
-                        <button id="player-next-btn" class="player-btn" title="Siguiente">⏭️</button>
-                        <button id="player-stop-btn" class="player-btn" title="Detener">⏹️</button>
-                        <button id="player-duck-btn" class="player-btn toggle-btn" title="Bajar música para hablar">🔉</button>
+                        <button id="player-loop-btn" class="player-btn toggle-btn" title="Bucle" data-icon="loop" aria-label="Repetir"></button>
+                        <button id="player-prev-btn" class="player-btn" title="Anterior" data-icon="prev" aria-label="Anterior"></button>
+                        <button id="player-play-btn" class="player-btn play-main-btn" title="Reproducir" data-icon="play" aria-label="Reproducir o pausar"></button>
+                        <button id="player-next-btn" class="player-btn" title="Siguiente" data-icon="next" aria-label="Siguiente"></button>
+                        <button id="player-stop-btn" class="player-btn" title="Detener" data-icon="stop" aria-label="Detener"></button>
+                        <button id="player-duck-btn" class="player-btn toggle-btn" title="Bajar música para hablar" data-icon="duck" aria-label="Bajar música para hablar"></button>
                     </div>
+                <div class="show-settings">
+                    <!-- Selector de Crossfade -->
+                    <div class="control-group">
+                        <label for="crossfade-select">Fundido</label>
+                        <select id="crossfade-select" class="custom-select">
+                            <option value="0">Off</option>
+                            <option value="2">2s</option>
+                            <option value="3" selected>3s</option>
+                            <option value="5">5s</option>
+                        </select>
+                    </div>
+
+                    <!-- Master Volume -->
+                    <div class="control-group master-volume-container">
+                        <span class="ic" data-icon="volume" aria-hidden="true"></span>
+                        <input type="range" id="master-volume-slider" min="0" max="1" step="0.05" value="0.8" class="custom-slider" aria-label="Volumen general">
+                        <span id="master-volume-text">80%</span>
+                    </div>
+                </div>
                 </div>
 
                 <!-- Listas de Reproducción por Pestañas -->
                 <div class="playlist-tabs-container">
                     <div class="song-search-bar">
-                        <input type="search" id="song-search" placeholder="🔍 Buscar canción en todas las listas...">
+                        <input type="search" id="song-search" placeholder="Buscar una canción" aria-label="Buscar una canción">
                         <button id="fav-toggle-btn" title="Ver favoritas">⭐</button>
                     </div>
                     <div class="playlist-tabs" role="tablist">
@@ -181,10 +178,10 @@
             </section>
 
             <!-- COLUMNA DERECHA: BANCO DE SONIDOS (SOUNDBOARD) -->
-            <section class="panel soundboard-panel" aria-label="Banco de Efectos de Sonido">
+            <section id="zona-sonidos" class="panel soundboard-panel" aria-label="Banco de Efectos de Sonido">
                 <div class="panel-header">
-                    <h2>🎉 Banco de Sonidos <span id="soundboard-theme-label" class="soundboard-theme-badge">🎉 Genérico</span></h2>
-                    <span class="hotkey-tip">Atajos: Teclas [1-9]</span>
+                    <h2>Efectos <span id="soundboard-theme-label" class="soundboard-theme-badge">🎉 Genérico</span></h2>
+                    <span class="hotkey-tip">Teclas 1 a 9</span>
                 </div>
 
                 <!-- Los botones se generan dinámicamente con JS según la playlist activa -->
@@ -192,14 +189,14 @@
 
                 <!-- Custom Soundboard Binder -->
                 <div class="custom-sfx-binder">
-                    <h3>Personalizar Banco de Sonidos</h3>
+                    <h3>Cambiar un efecto por tu audio</h3>
                     <p class="section-desc">¿Quieres cambiar algún sonido por un MP3 propio? Selecciónalo y carga tu archivo:</p>
                     <div class="binder-controls">
                         <!-- El select se rellena dinámicamente con JS -->
                         <select id="sfx-select-to-bind" class="custom-select"></select>
                         <label for="sfx-file-input" class="btn btn-secondary">📁 Elegir Audio</label>
                         <input type="file" id="sfx-file-input" accept="audio/*" class="hidden-input">
-                        <button id="sfx-reset-all-btn" class="btn btn-outline-danger" title="Restaurar valores de fábrica">🔄 Reset</button>
+                        <button id="sfx-reset-all-btn" class="btn btn-outline-danger" title="Restaurar valores de fábrica">Restaurar</button>
                     </div>
                 </div>
             </section>
@@ -217,6 +214,14 @@
             </div>
         </footer>
     </div>
+
+    <!-- MENÚ INFERIOR (solo móvil) -->
+    <nav class="mobile-nav" aria-label="Secciones">
+        <button data-go="#zona-musica"><span class="ic" data-icon="note" aria-hidden="true"></span>Música</button>
+        <button data-go="#zona-sonidos"><span class="ic" data-icon="bolt" aria-hidden="true"></span>Efectos</button>
+        <button data-go="#zona-fiesta"><span class="ic" data-icon="cake" aria-hidden="true"></span>Fiesta</button>
+        <button id="nav-stage"><span class="ic" data-icon="stage" aria-hidden="true"></span>Escenario</button>
+    </nav>
 
     <!-- MODAL DE COMANDOS DE VOZ -->
     <div id="voice-commands-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="voice-commands-title">
@@ -307,10 +312,10 @@
         <div id="stage-playlists" class="stage-playlists"></div>
 
         <div class="stage-transport">
-            <button id="stage-prev" class="stage-btn" title="Anterior">⏮️</button>
-            <button id="stage-play" class="stage-btn play" title="Reproducir / Pausar">▶️</button>
-            <button id="stage-next" class="stage-btn" title="Siguiente">⏭️</button>
-            <button id="stage-duck" class="stage-btn duck" title="Bajar música para hablar">🔉</button>
+            <button id="stage-prev" class="stage-btn" title="Anterior" data-icon="prev" aria-label="Anterior"></button>
+            <button id="stage-play" class="stage-btn play" title="Reproducir / Pausar" data-icon="play" aria-label="Reproducir o pausar"></button>
+            <button id="stage-next" class="stage-btn" title="Siguiente" data-icon="next" aria-label="Siguiente"></button>
+            <button id="stage-duck" class="stage-btn duck" title="Bajar música para hablar" data-icon="duck" aria-label="Bajar música para hablar"></button>
         </div>
 
         <div class="stage-games">
@@ -326,7 +331,7 @@
             <button id="stage-mundo" class="stage-btn">🌟 Mundo Samadry</button>
         </div>
 
-        <div class="stage-section-label">Banco de sonidos</div>
+        <div class="stage-section-label">Efectos</div>
         <div id="stage-sounds" class="stage-sounds"></div>
     </div>
 
