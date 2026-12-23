@@ -24,7 +24,7 @@ Ultima actualizacion: 2026-12-23
 - Para cambiar un sonido, usar un **nombre de archivo nuevo** y apuntarlo en el manifest: los moviles guardan copia y con el mismo nombre seguirian oyendo el antiguo.
 - Probado en Chrome de escritorio con red y sin red. Sin escuchar en un altavoz real ni en un movil.
 
-## Cuatro mejoras para el directo (2026-12-23, `samadry-v10`, pendiente de publicar con OK de Samuel)
+## Cuatro mejoras para el directo (`samadry-v10`, publicado el 2026-12-23 en las dos direcciones, con OK de Samuel)
 
 - **Escenario sin deslizar:** `.stage-live` llena la pantalla (mandos, 9 efectos y 5 botones: Estatuas, Sorpresa, Tarta, Samadry, Voz) y los efectos se estiran con el hueco que quede. En horizontal, mandos a la izquierda y efectos a la derecha. Lo demas esta debajo, en `#stage-extra` (boton «Más»). Los mensajes de voz salen un momento en el sitio de «Después: …».
 - **Pantalla encendida:** `requestWakeLock` / `releaseWakeLock` (`app.js`) la mantienen mientras suena musica **o** Escenario esta abierto. Antes cada cancion pedia un permiso nuevo sin soltar el anterior. Si el movil no deja, sale un aviso (una vez) y tambien lo dice «¿Listo para el show?».
